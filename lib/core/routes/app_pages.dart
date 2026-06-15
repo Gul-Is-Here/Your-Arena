@@ -28,6 +28,9 @@ import 'package:your_arena/features/customer/booking/presentation/screens/review
 import 'package:your_arena/features/customer/profile/presentation/screens/customer_profile_screen.dart';
 import 'package:your_arena/features/customer/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:your_arena/features/customer/favorites/presentation/screens/favorites_screen.dart';
+import 'package:your_arena/features/customer/chat/presentation/controllers/chat_controller.dart';
+import 'package:your_arena/features/customer/chat/presentation/screens/chat_inbox_screen.dart';
+import 'package:your_arena/features/customer/chat/presentation/screens/chat_thread_screen.dart';
 
 class AppPages {
   AppPages._();
@@ -46,7 +49,11 @@ class AppPages {
     GetPage(
       name: AppRoutes.customerMain,
       page: () => const CustomerMainScreen(),
-      bindings: [HomeBinding(), BookingBinding()],
+      bindings: [
+        HomeBinding(),
+        BookingBinding(),
+        BindingsBuilder(() => Get.lazyPut<ChatController>(() => ChatController(), fenix: true)),
+      ],
     ),
     GetPage(name: AppRoutes.arenaDetail,         page: () => const ArenaDetailScreen(),        binding: BookingBinding()),
     GetPage(name: AppRoutes.slotSelection,        page: () => const SlotSelectionScreen(),      binding: BookingBinding()),
@@ -58,6 +65,8 @@ class AppPages {
     GetPage(name: AppRoutes.reviewArena,          page: () => const ReviewArenaScreen(),        binding: BookingBinding()),
     GetPage(name: AppRoutes.favorites,            page: () => const FavoritesScreen(),          binding: HomeBinding()),
     GetPage(name: AppRoutes.editProfile,          page: () => const EditProfileScreen()),
+    GetPage(name: AppRoutes.chatInbox,  page: () => const ChatInboxScreen()),
+    GetPage(name: AppRoutes.chatThread, page: () => const ChatThreadScreen()),
     GetPage(name: AppRoutes.customerNotifications,page: () => const StubScreen(title: 'Notifications')),
     GetPage(name: AppRoutes.allReviews,           page: () => const StubScreen(title: 'All Reviews')),
     GetPage(name: AppRoutes.bookingConfirmation,  page: () => const StubScreen(title: 'Booking Confirmation')),

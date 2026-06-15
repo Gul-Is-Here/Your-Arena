@@ -27,6 +27,8 @@ class AppRoutes {
   static const customerProfile    = '/customer/profile';
   static const editProfile        = '/customer/edit-profile';
   static const customerNotifications = '/customer/notifications';
+  static const chatInbox             = '/customer/chat';
+  static const chatThread            = '/customer/chat/thread';
 
   // ── Owner ──────────────────────────────────────────────────────────────────
   static const ownerMain          = '/owner';

@@ -21,6 +21,36 @@ class CustomerSearchScreen extends StatelessWidget {
           children: [
             _SearchBar(ctrl: ctrl),
             _SportChips(ctrl: ctrl),
+            // Near Me active banner
+            Obx(() {
+              if (!ctrl.isNearMeActive.value) return const SizedBox.shrink();
+              return Container(
+                margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.25)),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.my_location_rounded,
+                      size: 14, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(child: Obx(() => Text(
+                    'Showing arenas within ${ctrl.nearMeRadius.value.toInt()} km of your location',
+                    style: const TextStyle(fontFamily: 'Poppins', fontSize: 11,
+                        color: AppColors.primary),
+                  ))),
+                  GestureDetector(
+                    onTap: ctrl.deactivateNearMe,
+                    child: const Icon(Icons.close_rounded,
+                        size: 16, color: AppColors.primary),
+                  ),
+                ]),
+              );
+            }),
+
             Expanded(
               child: Obx(() {
                 final list = ctrl.filteredArenas;
@@ -87,15 +117,61 @@ class _SearchBar extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 8),
+      // Near Me button
+      Obx(() {
+        final active = ctrl.isNearMeActive.value;
+        final locating = ctrl.isLocating.value;
+        return GestureDetector(
+          onTap: ctrl.activateNearMe,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: 44, height: 44,
+            decoration: BoxDecoration(
+              gradient: active ? AppColors.primaryGradient : null,
+              color: active ? null : AppColors.darkCard,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                  color: active ? AppColors.primary : AppColors.darkBorder),
+            ),
+            child: locating
+                ? const Center(
+                    child: SizedBox(
+                      width: 16, height: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 1.5, color: AppColors.primary),
+                    ))
+                : Icon(
+                    active
+                        ? Icons.my_location_rounded
+                        : Icons.location_searching_rounded,
+                    color: active ? Colors.white : AppColors.darkTextSecondary,
+                    size: 20),
+          ),
+        );
+      }),
+      const SizedBox(width: 8),
       GestureDetector(
         onTap: () => _showFilters(context, ctrl),
-        child: Container(
-          width: 44, height: 44,
-          decoration: BoxDecoration(color: AppColors.darkCard,
+        child: Obx(() {
+          final hasFilter = ctrl.filterMinPrice.value > 0 ||
+              ctrl.filterMaxPrice.value < 10000 ||
+              ctrl.sortBy.value != 'rating';
+          return Container(
+            width: 44, height: 44,
+            decoration: BoxDecoration(
+              color: hasFilter
+                  ? AppColors.primary.withValues(alpha: 0.12)
+                  : AppColors.darkCard,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.darkBorder)),
-          child: const Icon(Icons.tune_rounded, color: AppColors.darkTextSecondary, size: 20),
-        ),
+              border: Border.all(
+                  color: hasFilter ? AppColors.primary : AppColors.darkBorder)),
+            child: Icon(Icons.tune_rounded,
+                color: hasFilter
+                    ? AppColors.primary
+                    : AppColors.darkTextSecondary,
+                size: 20),
+          );
+        }),
       ),
     ]),
   );
@@ -166,16 +242,42 @@ class _ArenaListTile extends StatelessWidget {
         border: Border.all(color: AppColors.darkBorder, width: 0.5),
       ),
       child: Row(children: [
-        Container(
-          width: 80, height: 80,
-          decoration: BoxDecoration(
-            color: AppColors.darkCardAlt,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Center(child: Icon(sportIcon(arena.sport),
-              size: 36, color: AppColors.primary.withValues(alpha: 0.5))),
+        // Thumbnail with distance badge
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 80, height: 80,
+              decoration: BoxDecoration(
+                color: AppColors.darkCardAlt,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Center(child: Icon(sportIcon(arena.sport),
+                  size: 36, color: AppColors.primary.withValues(alpha: 0.5))),
+            ),
+            Obx(() {
+              final label = ctrl.distanceLabelFor(arena.id);
+              if (label.isEmpty) return const SizedBox.shrink();
+              return Positioned(
+                bottom: -6, left: 4, right: 4,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  decoration: BoxDecoration(
+                    gradient: AppColors.primaryGradient,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Center(
+                    child: Text(label,
+                      style: const TextStyle(
+                        fontFamily: 'Poppins', fontSize: 9,
+                        fontWeight: FontWeight.w700, color: Colors.white)),
+                  ),
+                ),
+              );
+            }),
+          ],
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text(arena.name, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -227,13 +329,15 @@ class _FilterSheet extends StatefulWidget {
 class _FilterSheetState extends State<_FilterSheet> {
   late double _min, _max;
   late String _sort;
+  late double _radius;
 
   @override
   void initState() {
     super.initState();
-    _min  = widget.ctrl.filterMinPrice.value;
-    _max  = widget.ctrl.filterMaxPrice.value;
-    _sort = widget.ctrl.sortBy.value;
+    _min    = widget.ctrl.filterMinPrice.value;
+    _max    = widget.ctrl.filterMaxPrice.value;
+    _sort   = widget.ctrl.sortBy.value;
+    _radius = widget.ctrl.nearMeRadius.value;
   }
 
   @override
@@ -248,6 +352,31 @@ class _FilterSheetState extends State<_FilterSheet> {
       const Text('Filter & Sort', style: TextStyle(fontFamily: 'Poppins', fontSize: 18,
           fontWeight: FontWeight.w600, color: AppColors.darkTextPrimary)),
       const SizedBox(height: 20),
+
+      // ── Near Me radius (only visible when near me is active) ──────────────
+      Obx(() {
+        if (!widget.ctrl.isNearMeActive.value) return const SizedBox.shrink();
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.radar_rounded, size: 16, color: AppColors.primary),
+            const SizedBox(width: 6),
+            const Text('Search Radius', style: TextStyle(fontFamily: 'Poppins', fontSize: 14,
+                fontWeight: FontWeight.w500, color: AppColors.darkTextPrimary)),
+            const Spacer(),
+            Text('${_radius.toInt()} km',
+              style: const TextStyle(fontFamily: 'Poppins', fontSize: 12,
+                  color: AppColors.primary, fontWeight: FontWeight.w600)),
+          ]),
+          Slider(
+            value: _radius, min: 2, max: 50, divisions: 48,
+            activeColor: AppColors.primary, inactiveColor: AppColors.darkBorder,
+            onChanged: (v) => setState(() => _radius = v.roundToDouble()),
+          ),
+          const SizedBox(height: 8),
+        ]);
+      }),
+
+      // ── Price range ───────────────────────────────────────────────────────
       Row(children: [
         const Text('Price Range', style: TextStyle(fontFamily: 'Poppins', fontSize: 14,
             fontWeight: FontWeight.w500, color: AppColors.darkTextPrimary)),
@@ -280,6 +409,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         Expanded(child: AppButton(label: 'Apply', onTap: () {
           widget.ctrl.applyPriceFilter(_min, _max);
           widget.ctrl.setSortBy(_sort);
+          widget.ctrl.setRadius(_radius);
           Get.back();
         })),
       ]),

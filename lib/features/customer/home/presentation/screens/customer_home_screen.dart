@@ -125,10 +125,157 @@ class _HomeHeader extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+
+            // ── Near Me quick-access bar ────────────────────────────────
+            Obx(() {
+              final active = ctrl.isNearMeActive.value;
+              final locating = ctrl.isLocating.value;
+              return Row(children: [
+                // Near Me toggle button
+                Expanded(
+                  child: GestureDetector(
+                    onTap: ctrl.activateNearMe,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        gradient: active ? AppColors.primaryGradient : null,
+                        color: active ? null : AppColors.darkCard,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: active ? AppColors.primary : AppColors.darkBorder,
+                        ),
+                      ),
+                      child: Row(children: [
+                        if (locating)
+                          const SizedBox(
+                            width: 14, height: 14,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 1.5, color: AppColors.primary),
+                          )
+                        else
+                          Icon(
+                            active
+                                ? Icons.my_location_rounded
+                                : Icons.location_searching_rounded,
+                            size: 15,
+                            color: active ? Colors.white : AppColors.primary,
+                          ),
+                        const SizedBox(width: 6),
+                        Text(
+                          locating
+                              ? 'Getting location...'
+                              : active
+                                  ? 'Near Me  ✓'
+                                  : 'Near Me',
+                          style: TextStyle(
+                            fontFamily: 'Poppins', fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: active ? Colors.white : AppColors.primary,
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+
+                // Radius selector (visible only when near me is active)
+                if (active) ...[
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: () => _showRadiusSheet(context, ctrl),
+                    child: Container(
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: AppColors.darkCard,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.radar_rounded,
+                            size: 14, color: AppColors.primary),
+                        const SizedBox(width: 4),
+                        Obx(() => Text(
+                          '${ctrl.nearMeRadius.value.toInt()} km',
+                          style: const TextStyle(
+                            fontFamily: 'Poppins', fontSize: 12,
+                            fontWeight: FontWeight.w600, color: AppColors.primary,
+                          ),
+                        )),
+                        const SizedBox(width: 2),
+                        const Icon(Icons.keyboard_arrow_down_rounded,
+                            size: 14, color: AppColors.darkTextHint),
+                      ]),
+                    ),
+                  ),
+                ],
+              ]);
+            }),
             const SizedBox(height: 16),
           ],
         ),
       ),
+    );
+  }
+
+  void _showRadiusSheet(BuildContext context, HomeController ctrl) {
+    const radii = [2.0, 5.0, 10.0, 15.0, 25.0, 50.0];
+    Get.bottomSheet(
+      Container(
+        padding: EdgeInsets.fromLTRB(24, 20, 24,
+            MediaQuery.of(context).padding.bottom + 24),
+        decoration: const BoxDecoration(
+          color: AppColors.darkSurface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Center(child: Container(width: 40, height: 4,
+              decoration: BoxDecoration(color: AppColors.darkBorder,
+                  borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(height: 18),
+          const Text('Search Radius', style: TextStyle(fontFamily: 'Poppins',
+              fontSize: 18, fontWeight: FontWeight.w600,
+              color: AppColors.darkTextPrimary)),
+          const SizedBox(height: 6),
+          const Text('Show arenas within this distance from you',
+              style: TextStyle(fontFamily: 'Poppins',
+                  fontSize: 12, color: AppColors.darkTextHint)),
+          const SizedBox(height: 20),
+          Wrap(
+            spacing: 10, runSpacing: 10,
+            children: radii.map((r) {
+              return Obx(() {
+                final selected = ctrl.nearMeRadius.value == r;
+                return GestureDetector(
+                  onTap: () { ctrl.setRadius(r); Get.back(); },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                    decoration: BoxDecoration(
+                      gradient: selected ? AppColors.primaryGradient : null,
+                      color: selected ? null : AppColors.darkCard,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                          color: selected ? AppColors.primary : AppColors.darkBorder),
+                    ),
+                    child: Text('${r.toInt()} km',
+                        style: TextStyle(
+                          fontFamily: 'Poppins', fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: selected ? Colors.white : AppColors.darkTextSecondary,
+                        )),
+                  ),
+                );
+              });
+            }).toList(),
+          ),
+        ]),
+      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
     );
   }
 
@@ -378,23 +525,40 @@ class _NearbyHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-    child: Row(
-      children: [
-        const Expanded(child: Text('Nearby Arenas', style: TextStyle(
-          fontFamily: 'Poppins', fontSize: 16,
-          fontWeight: FontWeight.w600, color: AppColors.darkTextPrimary,
-        ))),
-        GestureDetector(
-          onTap: () => Get.toNamed(AppRoutes.favorites),
-          child: const Row(children: [
-            Icon(Icons.favorite_rounded, color: AppColors.accent, size: 14),
-            SizedBox(width: 4),
-            Text('Favorites', style: TextStyle(fontFamily: 'Poppins',
-                fontSize: 12, color: AppColors.accent, fontWeight: FontWeight.w500)),
-          ]),
-        ),
-      ],
-    ),
+    child: Obx(() {
+      final nearMe = ctrl.isNearMeActive.value;
+      return Row(
+        children: [
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                nearMe ? 'Arenas Near You' : 'Nearby Arenas',
+                style: const TextStyle(
+                  fontFamily: 'Poppins', fontSize: 16,
+                  fontWeight: FontWeight.w600, color: AppColors.darkTextPrimary,
+                ),
+              ),
+              if (nearMe)
+                Text(
+                  'Within ${ctrl.nearMeRadius.value.toInt()} km radius',
+                  style: const TextStyle(fontFamily: 'Poppins',
+                      fontSize: 11, color: AppColors.primary),
+                ),
+            ],
+          )),
+          GestureDetector(
+            onTap: () => Get.toNamed(AppRoutes.favorites),
+            child: const Row(children: [
+              Icon(Icons.favorite_rounded, color: AppColors.accent, size: 14),
+              SizedBox(width: 4),
+              Text('Favorites', style: TextStyle(fontFamily: 'Poppins',
+                  fontSize: 12, color: AppColors.accent, fontWeight: FontWeight.w500)),
+            ]),
+          ),
+        ],
+      );
+    }),
   );
 }
 
@@ -417,16 +581,49 @@ class _ArenaGridCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Image area
+          // Image area with optional distance badge
           Expanded(
             flex: 5,
-            child: Container(
-              decoration: BoxDecoration(
-                color: AppColors.darkCardAlt,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-              ),
-              child: Center(child: Icon(sportIcon(arena.sport),
-                  size: 48, color: AppColors.primary.withValues(alpha: 0.3))),
+            child: Stack(
+              children: [
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: AppColors.darkCardAlt,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                  ),
+                  child: Center(child: Icon(sportIcon(arena.sport),
+                      size: 48, color: AppColors.primary.withValues(alpha: 0.3))),
+                ),
+                // Distance badge
+                Obx(() {
+                  final label = ctrl.distanceLabelFor(arena.id);
+                  if (label.isEmpty) return const SizedBox.shrink();
+                  return Positioned(
+                    top: 8, left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.darkBg.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.4), width: 0.5),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.near_me_rounded,
+                            size: 9, color: AppColors.primary),
+                        const SizedBox(width: 3),
+                        Text(label,
+                            style: const TextStyle(
+                              fontFamily: 'Poppins', fontSize: 9,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            )),
+                      ]),
+                    ),
+                  );
+                }),
+              ],
             ),
           ),
           // Info
