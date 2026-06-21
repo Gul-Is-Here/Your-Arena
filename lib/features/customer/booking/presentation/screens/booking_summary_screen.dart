@@ -134,10 +134,49 @@ class BookingSummaryScreen extends StatelessWidget {
                     const Divider(color: AppColors.darkBorder),
                     const SizedBox(height: 8),
 
-                    // Total
+                    // Subtotal (pre-discount)
+                    if (ctrl.discountPercent > 0) ...[
+                      _DetailRow(
+                        'Subtotal',
+                        CurrencyFormatter.format(ctrl.totalAmount),
+                        valueColor: AppColors.darkTextSecondary,
+                      ),
+                      const SizedBox(height: 8),
+                      // Discount row
+                      Row(children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text('${ctrl.discountPercent}% OFF',
+                            style: const TextStyle(fontFamily: 'Poppins',
+                                fontSize: 10, fontWeight: FontWeight.w700,
+                                color: Color(0xFF10B981))),
+                        ),
+                        const SizedBox(width: 8),
+                        const Text('Discount applied',
+                          style: TextStyle(fontFamily: 'Poppins',
+                              fontSize: 13, color: AppColors.darkTextHint)),
+                        const Spacer(),
+                        Text(
+                          '– ${CurrencyFormatter.format(ctrl.discountAmount)}',
+                          style: const TextStyle(fontFamily: 'Poppins',
+                              fontSize: 13, fontWeight: FontWeight.w600,
+                              color: Color(0xFF10B981)),
+                        ),
+                      ]),
+                      const SizedBox(height: 8),
+                      const Divider(color: AppColors.darkBorder),
+                      const SizedBox(height: 8),
+                    ],
+
+                    // Total (post-discount)
                     _DetailRow(
                       'Total Amount',
-                      CurrencyFormatter.format(ctrl.totalAmount),
+                      CurrencyFormatter.format(ctrl.discountedTotalAmount),
                       valueColor: AppColors.darkTextPrimary,
                       bold: true,
                     ),
@@ -166,7 +205,7 @@ class BookingSummaryScreen extends StatelessWidget {
                                   fontSize: 12, fontWeight: FontWeight.w600,
                                   color: AppColors.primary)),
                             Text(
-                              '${CurrencyFormatter.format(ctrl.totalAmount * 0.4)} via JazzCash to owner',
+                              '${CurrencyFormatter.format(ctrl.discountedTotalAmount * 0.4)} via JazzCash to owner',
                               style: const TextStyle(fontFamily: 'Poppins',
                                   fontSize: 11,
                                   color: AppColors.darkTextSecondary),

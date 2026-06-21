@@ -3,13 +3,15 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:your_arena/core/routes/app_routes.dart';
 import 'package:your_arena/core/utils/currency_formatter.dart';
-import 'package:your_arena/shared/mock/mock_data.dart';
+import 'package:your_arena/shared/mock/mock_data.dart'; // MockBooking / MockCourt still used for local booking state (Phase 5)
+import 'package:your_arena/shared/models/arena_model.dart';
+import 'package:your_arena/shared/models/court_model.dart';
 import 'package:your_arena/shared/widgets/app_snackbar.dart';
 
 class BookingController extends GetxController {
   // ── Booking flow ──────────────────────────────────────────────────────────
-  final selectedArena  = Rxn<MockArena>();
-  final selectedCourts = <MockCourt>[].obs;   // user-selected courts
+  final selectedArena  = Rxn<ArenaModel>();
+  final selectedCourts = <CourtModel>[].obs;   // user-selected courts
   final selectedDate   = Rxn<DateTime>();
   final selectedSlots  = <TimeOfDay>[].obs;
 
@@ -42,13 +44,23 @@ class BookingController extends GetxController {
   double get totalHourlyRate =>
       selectedCourts.fold(0.0, (sum, c) => sum + c.pricePerHour);
 
-  /// Total booking cost = hourly rate × number of hours.
+  /// Total booking cost = hourly rate × number of hours (pre-discount).
   double get totalAmount =>
       selectedCourts.isEmpty
           ? 0
           : totalHourlyRate * (selectedSlots.isEmpty ? 1 : selectedSlots.length);
 
-  String get advanceLabel => CurrencyFormatter.advanceLabel(totalAmount);
+  /// Discount % from the selected arena (0 if none active).
+  int get discountPercent =>
+      selectedArena.value?.activeDiscountPercent ?? 0;
+
+  /// Amount saved due to active discount.
+  double get discountAmount => totalAmount * discountPercent / 100;
+
+  /// Final price customer pays (post-discount).
+  double get discountedTotalAmount => totalAmount - discountAmount;
+
+  String get advanceLabel => CurrencyFormatter.advanceLabel(discountedTotalAmount);
 
   bool isCourtSelected(String courtId) =>
       selectedCourts.any((c) => c.id == courtId);
@@ -71,7 +83,7 @@ class BookingController extends GetxController {
 
   /// Call when entering ArenaDetailScreen — resets all booking state for the
   /// given arena so court selection starts fresh.
-  void enterArena(MockArena arena) {
+  void enterArena(ArenaModel arena) {
     selectedArena.value = arena;
     selectedCourts.clear();
     selectedSlots.clear();
@@ -80,7 +92,7 @@ class BookingController extends GetxController {
     transactionIdCtrl.clear();
   }
 
-  void toggleCourt(MockCourt court) {
+  void toggleCourt(CourtModel court) {
     final idx = selectedCourts.indexWhere((c) => c.id == court.id);
     if (idx >= 0) {
       selectedCourts.removeAt(idx);
@@ -190,12 +202,35 @@ class BookingController extends GetxController {
     final sortedSlots = List<TimeOfDay>.from(selectedSlots)
       ..sort((a, b) => a.hour.compareTo(b.hour));
 
+    // Convert CourtModel → MockCourt for the still-mock booking store (Phase 5 replaces)
+    final mockCourts = selectedCourts.map((c) => MockCourt(
+      id: c.id, name: c.name, sport: c.sport,
+      pricePerHour: c.pricePerHour, capacity: c.capacity,
+      surface: c.surface, isIndoor: c.isIndoor,
+      dimensions: c.dimensions, courtFeatures: c.courtFeatures,
+    )).toList();
+
+    // Convert ArenaModel → MockArena for the still-mock booking store (Phase 5 replaces)
+    final mockArena = MockArena(
+      id: a.id, name: a.name, city: a.city, area: a.area,
+      rating: a.rating, reviewCount: a.reviewCount,
+      openHour: a.openHour, closeHour: a.closeHour,
+      facilities: a.facilities, address: a.address,
+      ownerName: a.ownerName, ownerPhone: a.ownerPhone,
+      jazzcashNumber: a.jazzcashNumber, accountTitle: a.accountTitle,
+      description: a.description, courts: mockCourts,
+      isVerified: a.isVerified, lat: a.lat, lng: a.lng,
+      ownerId: a.ownerId, status: a.status,
+      discountPercent: a.discountPercent,
+    );
+
+    final disc = discountPercent; // capture before clear
     allBookings.insert(
       0,
       MockBooking(
         id: 'b_${DateTime.now().millisecondsSinceEpoch}',
-        arena: a,
-        courts: List<MockCourt>.from(selectedCourts),
+        arena: mockArena,
+        courts: mockCourts,
         date: selectedDate.value ?? DateTime.now().add(const Duration(days: 1)),
         startTime: sortedSlots.isNotEmpty
             ? sortedSlots.first
@@ -203,7 +238,8 @@ class BookingController extends GetxController {
         endTime: TimeOfDay(
             hour: (sortedSlots.isNotEmpty ? sortedSlots.last.hour : 18) + 1,
             minute: 0),
-        totalPrice: totalAmount,
+        totalPrice: discountedTotalAmount,  // ← post-discount price
+        discountPercent: disc,
         status: 'payment_submitted',
         transactionId: transactionIdCtrl.text.trim(),
       ),

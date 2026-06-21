@@ -28,9 +28,32 @@ import 'package:your_arena/features/customer/booking/presentation/screens/review
 import 'package:your_arena/features/customer/profile/presentation/screens/customer_profile_screen.dart';
 import 'package:your_arena/features/customer/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:your_arena/features/customer/favorites/presentation/screens/favorites_screen.dart';
+import 'package:your_arena/features/customer/booking/presentation/screens/booking_qr_screen.dart';
 import 'package:your_arena/features/customer/chat/presentation/controllers/chat_controller.dart';
 import 'package:your_arena/features/customer/chat/presentation/screens/chat_inbox_screen.dart';
 import 'package:your_arena/features/customer/chat/presentation/screens/chat_thread_screen.dart';
+
+// Admin
+import 'package:your_arena/features/admin/presentation/bindings/admin_binding.dart';
+import 'package:your_arena/features/admin/presentation/screens/admin_main_screen.dart';
+import 'package:your_arena/features/admin/presentation/screens/admin_arena_detail_screen.dart';
+import 'package:your_arena/features/admin/presentation/screens/admin_owner_detail_screen.dart';
+import 'package:your_arena/features/admin/presentation/screens/admin_featured_requests_screen.dart';
+import 'package:your_arena/features/admin/presentation/screens/admin_featured_detail_screen.dart';
+
+// Owner
+import 'package:your_arena/features/owner/presentation/bindings/owner_binding.dart';
+import 'package:your_arena/features/owner/presentation/screens/owner_main_screen.dart';
+import 'package:your_arena/features/owner/presentation/screens/owner_arena_detail_screen.dart';
+import 'package:your_arena/features/owner/presentation/screens/owner_arena_form_screen.dart';
+import 'package:your_arena/features/owner/presentation/screens/owner_booking_detail_screen.dart';
+import 'package:your_arena/features/owner/presentation/screens/owner_earnings_screen.dart';
+import 'package:your_arena/features/owner/presentation/screens/owner_chat_inbox_screen.dart';
+import 'package:your_arena/features/owner/presentation/screens/owner_chat_thread_screen.dart';
+import 'package:your_arena/features/owner/presentation/screens/owner_qr_scanner_screen.dart';
+import 'package:your_arena/features/owner/presentation/screens/owner_arena_edit_screen.dart';
+import 'package:your_arena/features/owner/presentation/screens/owner_feature_arena_screen.dart';
+import 'package:your_arena/features/owner/presentation/screens/owner_profile_screen.dart';
 
 class AppPages {
   AppPages._();
@@ -70,25 +93,103 @@ class AppPages {
     GetPage(name: AppRoutes.customerNotifications,page: () => const StubScreen(title: 'Notifications')),
     GetPage(name: AppRoutes.allReviews,           page: () => const StubScreen(title: 'All Reviews')),
     GetPage(name: AppRoutes.bookingConfirmation,  page: () => const StubScreen(title: 'Booking Confirmation')),
-    GetPage(name: AppRoutes.bookingQr,            page: () => const StubScreen(title: 'Booking QR')),
+    GetPage(name: AppRoutes.bookingQr,            page: () => const BookingQrScreen()),
     GetPage(name: AppRoutes.customerProfile,      page: () => const CustomerProfileScreen()),
 
     // ── Owner ─────────────────────────────────────────────────────────────────
-    GetPage(name: AppRoutes.ownerMain,          page: () => const StubScreen(title: 'Owner Dashboard')),
-    GetPage(name: AppRoutes.ownerDashboard,     page: () => const StubScreen(title: 'Dashboard')),
-    GetPage(name: AppRoutes.ownerAnalytics,     page: () => const StubScreen(title: 'Analytics')),
-    GetPage(name: AppRoutes.arenaSetup,         page: () => const StubScreen(title: 'Arena Setup')),
-    GetPage(name: AppRoutes.ownerBookings,      page: () => const StubScreen(title: 'Bookings')),
-    GetPage(name: AppRoutes.ownerEarnings,      page: () => const StubScreen(title: 'Earnings')),
-    GetPage(name: AppRoutes.ownerProfile,       page: () => const StubScreen(title: 'Owner Profile')),
+    GetPage(
+      name: AppRoutes.ownerMain,
+      page: () => const OwnerMainScreen(),
+      binding: OwnerBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.viewArena,
+      page: () => const OwnerArenaDetailScreen(),
+      binding: OwnerBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.arenaSetup,
+      page: () => const OwnerArenaFormScreen(),
+      binding: OwnerBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.ownerBookingDetail,
+      page: () => const OwnerBookingDetailScreen(),
+      binding: OwnerBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.ownerEarnings,
+      page: () => const OwnerEarningsScreen(),
+      binding: OwnerBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.ownerChatInbox,
+      page: () => const OwnerChatInboxScreen(),
+      binding: OwnerBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.ownerChatThread,
+      page: () => const OwnerChatThreadScreen(),
+      binding: OwnerBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.ownerProfile,
+      page: () => const OwnerProfileScreen(),
+      binding: OwnerBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.ownerQrScanner,
+      page: () => const OwnerQrScannerScreen(),
+      binding: OwnerBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.featureArena,
+      page: () => const OwnerFeatureArenaScreen(),
+      binding: OwnerBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.arenaEdit,
+      page: () => const OwnerArenaEditScreen(),
+      binding: OwnerBinding(),
+    ),
+    // Remaining owner stubs (no separate nav screen needed — accessed via OwnerMainScreen)
+    GetPage(name: AppRoutes.ownerAnalytics,  page: () => const StubScreen(title: 'Analytics')),
+    GetPage(name: AppRoutes.ownerDashboard,  page: () => const StubScreen(title: 'Owner Dashboard')),
+    GetPage(name: AppRoutes.ownerBookings,   page: () => const StubScreen(title: 'Owner Bookings')),
 
     // ── Admin ─────────────────────────────────────────────────────────────────
-    GetPage(name: AppRoutes.adminMain,          page: () => const StubScreen(title: 'Admin Panel')),
-    GetPage(name: AppRoutes.adminDashboard,     page: () => const StubScreen(title: 'Admin Dashboard')),
-    GetPage(name: AppRoutes.pendingArenas,      page: () => const StubScreen(title: 'Pending Arenas')),
-    GetPage(name: AppRoutes.allCustomers,       page: () => const StubScreen(title: 'All Customers')),
-    GetPage(name: AppRoutes.allOwners,          page: () => const StubScreen(title: 'All Owners')),
-    GetPage(name: AppRoutes.revenueDashboard,   page: () => const StubScreen(title: 'Revenue')),
-    GetPage(name: AppRoutes.platformSettings,   page: () => const StubScreen(title: 'Settings')),
+    GetPage(
+      name: AppRoutes.adminMain,
+      page: () => const AdminMainScreen(),
+      binding: AdminBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.adminArenaDetail,
+      page: () => const AdminArenaDetailScreen(),
+      binding: AdminBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.adminOwnerDetail,
+      page: () => const AdminOwnerDetailScreen(),
+      binding: AdminBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.adminFeaturedRequests,
+      page: () => const AdminFeaturedRequestsScreen(),
+      binding: AdminBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.adminFeaturedDetail,
+      page: () => const AdminFeaturedDetailScreen(),
+      binding: AdminBinding(),
+    ),
+    // Legacy route constants that map into AdminMain tabs
+    GetPage(name: AppRoutes.adminDashboard,   page: () => const AdminMainScreen(), binding: AdminBinding()),
+    GetPage(name: AppRoutes.pendingArenas,    page: () => const AdminMainScreen(), binding: AdminBinding()),
+    GetPage(name: AppRoutes.allCustomers,     page: () => const AdminMainScreen(), binding: AdminBinding()),
+    GetPage(name: AppRoutes.allOwners,        page: () => const AdminMainScreen(), binding: AdminBinding()),
+    GetPage(name: AppRoutes.allBookings,      page: () => const AdminMainScreen(), binding: AdminBinding()),
+    GetPage(name: AppRoutes.revenueDashboard, page: () => const AdminMainScreen(), binding: AdminBinding()),
+    GetPage(name: AppRoutes.platformSettings, page: () => const AdminMainScreen(), binding: AdminBinding()),
   ];
 }

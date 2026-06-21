@@ -3,7 +3,8 @@ import 'package:get/get.dart';
 import 'package:your_arena/core/theme/app_colors.dart';
 import 'package:your_arena/core/utils/currency_formatter.dart';
 import 'package:your_arena/features/customer/booking/presentation/controllers/booking_controller.dart';
-import 'package:your_arena/shared/mock/mock_data.dart';
+import 'package:your_arena/core/utils/sport_utils.dart';
+import 'package:your_arena/shared/models/court_model.dart';
 import 'package:your_arena/shared/widgets/app_button.dart';
 
 class SlotSelectionScreen extends StatelessWidget {
@@ -326,7 +327,7 @@ class SlotSelectionScreen extends StatelessWidget {
 
 class _CourtChip extends StatelessWidget {
   const _CourtChip({required this.court});
-  final MockCourt court;
+  final CourtModel court;
 
   @override
   Widget build(BuildContext context) => Container(

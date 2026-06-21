@@ -1,0 +1,45 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "arena-managment-system",
+          "appId": "1:248890288992:android:690a1adc2bc3dc84a64c05",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "arena-managment-system",
+          "appId": "1:248890288992:ios:d36de1bb29adb04fa64c05",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "macos": {
+        "default": {
+          "projectId": "arena-managment-system",
+          "appId": "1:248890288992:ios:d36de1bb29adb04fa64c05",
+          "uploadDebugSymbols": false,
+          "fileOutput": "macos/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "arena-managment-system",
+          "configurations": {
+            "android": "1:248890288992:android:690a1adc2bc3dc84a64c05",
+            "ios": "1:248890288992:ios:d36de1bb29adb04fa64c05",
+            "macos": "1:248890288992:ios:d36de1bb29adb04fa64c05",
+            "web": "1:248890288992:web:9517c3736099de4fa64c05",
+            "windows": "1:248890288992:web:2517f6b34acc1490a64c05"
+          }
+        }
+      }
+    }
+  }
+}

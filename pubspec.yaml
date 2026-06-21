@@ -24,6 +24,11 @@ dependencies:
   google_fonts: ^6.2.1
   cupertino_icons: ^1.0.8
 
+  # Social sign-in
+  google_sign_in: ^6.2.0
+  sign_in_with_apple: ^6.1.0
+  crypto: ^3.0.3
+
   # Image picker (for payment screenshot upload)
   image_picker: ^1.1.2
 
@@ -35,6 +40,9 @@ dependencies:
 
   # Location
   geolocator: ^13.0.1
+
+  # QR code generation (customer booking QR display)
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

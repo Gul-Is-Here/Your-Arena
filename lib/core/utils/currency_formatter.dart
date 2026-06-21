@@ -13,4 +13,14 @@ class CurrencyFormatter {
     final advance = total * 0.40;
     return 'PKR ${_fmt.format(advance)} (40% advance)';
   }
+
+  /// Compact form: 1,200 → "PKR 1.2K", 1,500,000 → "PKR 1.5M"
+  static String compact(double amount) {
+    if (amount >= 1000000) {
+      return 'PKR ${(amount / 1000000).toStringAsFixed(1)}M';
+    } else if (amount >= 1000) {
+      return 'PKR ${(amount / 1000).toStringAsFixed(1)}K';
+    }
+    return format(amount);
+  }
 }

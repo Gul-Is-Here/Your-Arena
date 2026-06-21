@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:your_arena/core/errors/app_exception.dart';
 import 'package:your_arena/core/services/location_service.dart';
-import 'package:your_arena/shared/mock/mock_data.dart';
+import 'package:your_arena/shared/models/arena_model.dart';
+import 'package:your_arena/shared/repositories/interfaces/i_arena_repository.dart';
 import 'package:your_arena/shared/widgets/app_snackbar.dart';
 
 class HomeController extends GetxController {
+  // ── Repository ─────────────────────────────────────────────────────────────
+  late final IArenaRepository _arenaRepo;
+
   final isLoading = false.obs;
   final selectedCity = 'Karachi'.obs;
   final selectedSport = 'All'.obs;
@@ -14,8 +19,8 @@ class HomeController extends GetxController {
   final filterMaxPrice = 10000.0.obs;
   final favoriteIds = <String>{}.obs;
 
-  final allArenas = <MockArena>[].obs;
-  final featuredArenas = <MockArena>[].obs;
+  final allArenas = <ArenaModel>[].obs;
+  final featuredArenas = <ArenaModel>[].obs;
 
   // ── Near Me state ──────────────────────────────────────────────────────────
   final isNearMeActive = false.obs;
@@ -29,7 +34,7 @@ class HomeController extends GetxController {
   final searchController = TextEditingController();
 
   // ── Filtered list (respects near-me or city mode) ─────────────────────────
-  List<MockArena> get filteredArenas {
+  List<ArenaModel> get filteredArenas {
     var list = _baseList();
     list = _applyTextAndSportAndPrice(list);
     _sortList(list);
@@ -37,7 +42,7 @@ class HomeController extends GetxController {
   }
 
   // The "Nearby Arenas" grid on the home screen
-  List<MockArena> get nearbyArenas {
+  List<ArenaModel> get nearbyArenas {
     if (isNearMeActive.value && userLat.value != null) {
       // Already filtered & sorted by distance
       return filteredArenas.take(20).toList();
@@ -49,26 +54,37 @@ class HomeController extends GetxController {
         .toList();
   }
 
-  List<MockArena> get favoriteArenas =>
+  List<ArenaModel> get favoriteArenas =>
       allArenas.where((a) => favoriteIds.contains(a.id)).toList();
 
   // ── Init ──────────────────────────────────────────────────────────────────
   @override
   void onInit() {
     super.onInit();
+    _arenaRepo = Get.find<IArenaRepository>();
     searchController
         .addListener(() => searchQuery.value = searchController.text);
     _loadData();
   }
 
-  void _loadData() {
+  Future<void> _loadData() async {
     isLoading.value = true;
-    Future.delayed(const Duration(milliseconds: 700), () {
-      allArenas.assignAll(mockArenas);
-      featuredArenas
-          .assignAll(mockArenas.where((a) => a.rating >= 4.5).take(5).toList());
+    try {
+      // Customers only see approved (active) arenas
+      final active = await _arenaRepo.getArenas(status: 'active');
+      allArenas.assignAll(active);
+      featuredArenas.assignAll(active.where((a) => a.isFeatured).take(5).toList());
+    } on AppException catch (e, st) {
+      // ignore: avoid_print
+      print('[HomeController._loadData] AppException: $e\n$st');
+      AppSnackbar.error(e.message);
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('[HomeController._loadData] ERROR: $e\n$st');
+      AppSnackbar.error('Failed to load arenas. Please try again.');
+    } finally {
       isLoading.value = false;
-    });
+    }
   }
 
   // ── Near Me ───────────────────────────────────────────────────────────────
@@ -132,7 +148,7 @@ class HomeController extends GetxController {
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
-  List<MockArena> _baseList() {
+  List<ArenaModel> _baseList() {
     var list = allArenas.toList();
     if (isNearMeActive.value && userLat.value != null) {
       // Filter by radius
@@ -146,7 +162,7 @@ class HomeController extends GetxController {
     return list;
   }
 
-  List<MockArena> _applyTextAndSportAndPrice(List<MockArena> list) {
+  List<ArenaModel> _applyTextAndSportAndPrice(List<ArenaModel> list) {
     if (selectedSport.value != 'All') {
       list = list
           .where((a) => a.sports.contains(selectedSport.value))
@@ -170,7 +186,7 @@ class HomeController extends GetxController {
     return list;
   }
 
-  void _sortList(List<MockArena> list) {
+  void _sortList(List<ArenaModel> list) {
     if (isNearMeActive.value && userLat.value != null) {
       // Sort by distance by default when near-me active
       list.sort((a, b) => (arenaDistances[a.id] ?? double.infinity)

@@ -1,26 +1,37 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:your_arena/core/routes/app_pages.dart';
 import 'package:your_arena/core/routes/app_routes.dart';
 import 'package:your_arena/core/theme/app_theme.dart';
+import 'package:your_arena/firebase_options.dart';
 
 /// ─────────────────────────────────────────────────────────────────────────────
-///  main.dart — Phase 0 / Mock
-///
-///  Phase 5: add Firebase.initializeApp() + iOS keychain fix here.
+///  main.dart — Phase 1+  Firebase wired
 /// ─────────────────────────────────────────────────────────────────────────────
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Lock to portrait
-  SystemChrome.setPreferredOrientations([
+  // ── Firebase init ─────────────────────────────────────────────────────────
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // Offline persistence for mobile (web uses IndexedDB by default)
+  FirebaseFirestore.instance.settings = const Settings(
+    persistenceEnabled: true,
+    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+  );
+
+  // ── Orientation + status bar ──────────────────────────────────────────────
+  await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
 
-  // Transparent status bar
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,

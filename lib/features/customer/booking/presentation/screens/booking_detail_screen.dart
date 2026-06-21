@@ -87,7 +87,17 @@ class BookingDetailScreen extends StatelessWidget {
 
                 // Payment
                 _Section('Payment', children: [
-                  _Row('Total Amount', CurrencyFormatter.format(booking.totalPrice)),
+                  if (booking.discountPercent > 0) ...[
+                    _Row('Original Price',
+                        CurrencyFormatter.format(booking.originalPrice),
+                        strikethrough: true,
+                        color: AppColors.darkTextHint),
+                    _Row('Discount (${booking.discountPercent}% off)',
+                        '– ${CurrencyFormatter.format(booking.discountSaving)}',
+                        color: const Color(0xFF10B981)),
+                  ],
+                  _Row('Total Amount', CurrencyFormatter.format(booking.totalPrice),
+                      bold: true),
                   _Row('Advance Paid (40%)', CurrencyFormatter.format(booking.advanceAmount)),
                   if (booking.status == 'confirmed')
                     _Row('Remaining (at venue)', CurrencyFormatter.format(
@@ -117,6 +127,14 @@ class BookingDetailScreen extends StatelessWidget {
               border: Border(top: BorderSide(color: AppColors.darkBorder, width: 0.5)),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (booking.status == 'confirmed') ...[
+                AppButton(
+                  label: 'Show QR Code',
+                  onTap: () => Get.toNamed(AppRoutes.bookingQr, arguments: booking),
+                  icon: Icons.qr_code_rounded,
+                ),
+                const SizedBox(height: 10),
+              ],
               if (booking.status == 'completed')
                 AppButton(
                   label: 'Write a Review',
@@ -196,16 +214,31 @@ class _Section extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row(this.label, this.value);
+  const _Row(this.label, this.value,
+      {this.bold = false,
+      this.strikethrough = false,
+      this.color});
   final String label, value;
+  final bool bold;
+  final bool strikethrough;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Row(children: [
     Text(label, style: const TextStyle(fontFamily: 'Poppins',
         fontSize: 12, color: AppColors.darkTextHint)),
     const Spacer(),
-    Flexible(child: Text(value, textAlign: TextAlign.right, style: const TextStyle(
-      fontFamily: 'Poppins', fontSize: 12, fontWeight: FontWeight.w500,
-      color: AppColors.darkTextPrimary))),
+    Flexible(
+      child: Text(value,
+        textAlign: TextAlign.right,
+        style: TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 12,
+          fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+          color: color ?? AppColors.darkTextPrimary,
+          decoration: strikethrough ? TextDecoration.lineThrough : null,
+        ),
+      ),
+    ),
   ]);
 }

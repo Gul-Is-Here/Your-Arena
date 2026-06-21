@@ -4,7 +4,8 @@ import 'package:your_arena/core/routes/app_routes.dart';
 import 'package:your_arena/core/theme/app_colors.dart';
 import 'package:your_arena/core/utils/currency_formatter.dart';
 import 'package:your_arena/features/customer/home/presentation/controllers/home_controller.dart';
-import 'package:your_arena/shared/mock/mock_data.dart';
+import 'package:your_arena/core/utils/sport_utils.dart';
+import 'package:your_arena/shared/models/arena_model.dart';
 import 'package:your_arena/shared/widgets/app_rating_bar.dart';
 
 class FavoritesScreen extends StatelessWidget {
@@ -45,7 +46,7 @@ class FavoritesScreen extends StatelessWidget {
 
 class _FavCard extends StatelessWidget {
   const _FavCard({required this.arena, required this.ctrl});
-  final MockArena arena;
+  final ArenaModel arena;
   final HomeController ctrl;
 
   @override

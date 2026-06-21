@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>248890288992-u1j42k45iaf2jb4vld1tn1sp8ub7e7vb.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.248890288992-u1j42k45iaf2jb4vld1tn1sp8ub7e7vb</string>
+	<key>API_KEY</key>
+	<string>AIzaSyBlw6S23DoAG4ap8LYe-MTY6oGDkIijQtw</string>
+	<key>GCM_SENDER_ID</key>
+	<string>248890288992</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.example.yourArena</string>
+	<key>PROJECT_ID</key>
+	<string>arena-managment-system</string>
+	<key>STORAGE_BUCKET</key>
+	<string>arena-managment-system.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:248890288992:ios:d36de1bb29adb04fa64c05</string>
+</dict>
+</plist>

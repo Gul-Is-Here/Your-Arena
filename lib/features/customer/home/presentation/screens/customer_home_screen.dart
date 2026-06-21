@@ -5,7 +5,8 @@ import 'package:your_arena/core/routes/app_routes.dart';
 import 'package:your_arena/core/theme/app_colors.dart';
 import 'package:your_arena/core/utils/currency_formatter.dart';
 import 'package:your_arena/features/customer/home/presentation/controllers/home_controller.dart';
-import 'package:your_arena/shared/mock/mock_data.dart';
+import 'package:your_arena/core/utils/sport_utils.dart';
+import 'package:your_arena/shared/models/arena_model.dart';
 import 'package:your_arena/shared/widgets/app_rating_bar.dart';
 
 class CustomerHomeScreen extends StatelessWidget {
@@ -418,7 +419,7 @@ class _FeaturedSection extends StatelessWidget {
 
 class _FeaturedCard extends StatelessWidget {
   const _FeaturedCard({required this.arena, required this.ctrl});
-  final MockArena arena;
+  final ArenaModel arena;
   final HomeController ctrl;
 
   @override
@@ -482,9 +483,27 @@ class _FeaturedCard extends StatelessWidget {
                       fontWeight: FontWeight.w600, color: AppColors.primary)),
                   ),
                   const Spacer(),
-                  Text(CurrencyFormatter.format(arena.pricePerHour),
-                    style: const TextStyle(fontFamily: 'Poppins', fontSize: 13,
-                        fontWeight: FontWeight.w700, color: AppColors.primary)),
+                  if (arena.hasDiscount)
+                    Container(
+                      margin: const EdgeInsets.only(right: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.accentGradient,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text('${arena.activeDiscountPercent}%OFF',
+                        style: const TextStyle(fontFamily: 'Poppins',
+                            fontSize: 8, fontWeight: FontWeight.w800,
+                            color: Colors.white)),
+                    ),
+                  if (arena.hasDiscount)
+                    Text(CurrencyFormatter.format(arena.discountedMinPrice),
+                      style: const TextStyle(fontFamily: 'Poppins', fontSize: 13,
+                          fontWeight: FontWeight.w700, color: AppColors.accent))
+                  else
+                    Text(CurrencyFormatter.format(arena.pricePerHour),
+                      style: const TextStyle(fontFamily: 'Poppins', fontSize: 13,
+                          fontWeight: FontWeight.w700, color: AppColors.primary)),
                   const Text('/hr', style: TextStyle(fontFamily: 'Poppins',
                       fontSize: 10, color: AppColors.darkTextHint)),
                 ]),
@@ -566,7 +585,7 @@ class _NearbyHeader extends StatelessWidget {
 
 class _ArenaGridCard extends StatelessWidget {
   const _ArenaGridCard({required this.arena, required this.ctrl});
-  final MockArena arena;
+  final ArenaModel arena;
   final HomeController ctrl;
 
   @override
@@ -644,9 +663,28 @@ class _ArenaGridCard extends StatelessWidget {
                   Row(children: [
                     AppRatingBar.display(rating: arena.rating, size: 10, showLabel: true),
                     const Spacer(),
-                    Text(CurrencyFormatter.format(arena.pricePerHour),
-                      style: const TextStyle(fontFamily: 'Poppins', fontSize: 11,
-                          fontWeight: FontWeight.w700, color: AppColors.primary)),
+                    if (arena.hasDiscount)
+                      Container(
+                        margin: const EdgeInsets.only(right: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        decoration: BoxDecoration(
+                          gradient: AppColors.accentGradient,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                        child: Text('${arena.activeDiscountPercent}%',
+                          style: const TextStyle(fontFamily: 'Poppins',
+                              fontSize: 7, fontWeight: FontWeight.w800,
+                              color: Colors.white)),
+                      ),
+                    Text(
+                      CurrencyFormatter.format(arena.hasDiscount
+                          ? arena.discountedMinPrice
+                          : arena.pricePerHour),
+                      style: TextStyle(fontFamily: 'Poppins', fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: arena.hasDiscount
+                              ? AppColors.accent
+                              : AppColors.primary)),
                   ]),
                 ],
               ),

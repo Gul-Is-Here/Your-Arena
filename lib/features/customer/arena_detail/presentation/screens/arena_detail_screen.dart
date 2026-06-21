@@ -3,9 +3,12 @@ import 'package:get/get.dart';
 import 'package:your_arena/core/routes/app_routes.dart';
 import 'package:your_arena/core/theme/app_colors.dart';
 import 'package:your_arena/core/utils/currency_formatter.dart';
+import 'package:your_arena/core/utils/sport_utils.dart';
 import 'package:your_arena/features/customer/booking/presentation/controllers/booking_controller.dart';
 import 'package:your_arena/features/customer/home/presentation/controllers/home_controller.dart';
-import 'package:your_arena/shared/mock/mock_data.dart';
+import 'package:your_arena/shared/mock/mock_data.dart' hide sportIcon, surfaceIcon; // mockReviews only
+import 'package:your_arena/shared/models/arena_model.dart';
+import 'package:your_arena/shared/models/court_model.dart';
 import 'package:your_arena/shared/widgets/app_button.dart';
 import 'package:your_arena/shared/widgets/app_rating_bar.dart';
 
@@ -17,14 +20,14 @@ class ArenaDetailScreen extends StatefulWidget {
 }
 
 class _ArenaDetailScreenState extends State<ArenaDetailScreen> {
-  late final MockArena _arena;
+  late final ArenaModel _arena;
   late final HomeController _homeCtrl;
   late final BookingController _bookingCtrl;
 
   @override
   void initState() {
     super.initState();
-    _arena       = Get.arguments as MockArena;
+    _arena       = Get.arguments as ArenaModel;
     _homeCtrl    = Get.find<HomeController>();
     _bookingCtrl = Get.find<BookingController>();
     // Reset court selection for this arena
@@ -149,10 +152,37 @@ class _ArenaDetailScreenState extends State<ArenaDetailScreen> {
                           showLabel: true, reviewCount: _arena.reviewCount),
                         const Spacer(),
                         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                          Text(_arena.priceRangeLabel,
-                            style: const TextStyle(fontFamily: 'Poppins',
-                                fontSize: 17, fontWeight: FontWeight.w700,
-                                color: AppColors.primary)),
+                          if (_arena.hasDiscount) ...[
+                            // Discount badge
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                gradient: AppColors.accentGradient,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text('${_arena.activeDiscountPercent}% OFF',
+                                style: const TextStyle(fontFamily: 'Poppins',
+                                    fontSize: 10, fontWeight: FontWeight.w800,
+                                    color: Colors.white)),
+                            ),
+                            const SizedBox(height: 4),
+                            // Strikethrough original
+                            Text(_arena.priceRangeLabel,
+                              style: const TextStyle(
+                                fontFamily: 'Poppins', fontSize: 12,
+                                color: AppColors.darkTextHint,
+                                decoration: TextDecoration.lineThrough)),
+                            // Discounted price
+                            Text(_arena.discountedPriceRangeLabel,
+                              style: const TextStyle(fontFamily: 'Poppins',
+                                  fontSize: 17, fontWeight: FontWeight.w700,
+                                  color: AppColors.accent)),
+                          ] else
+                            Text(_arena.priceRangeLabel,
+                              style: const TextStyle(fontFamily: 'Poppins',
+                                  fontSize: 17, fontWeight: FontWeight.w700,
+                                  color: AppColors.primary)),
                           const Text('/hr per court',
                             style: TextStyle(fontFamily: 'Poppins',
                                 fontSize: 10, color: AppColors.darkTextHint)),
@@ -190,6 +220,37 @@ class _ArenaDetailScreenState extends State<ArenaDetailScreen> {
                       ]),
 
                       const SizedBox(height: 24),
+
+                      // ── Discount banner (if active) ──────────────────────
+                      if (_arena.hasDiscount) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.accent.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                                color: AppColors.accent.withValues(alpha: 0.3)),
+                          ),
+                          child: Row(children: [
+                            const Icon(Icons.local_offer_rounded,
+                                color: AppColors.accent, size: 16),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '${_arena.activeDiscountPercent}% discount active! '
+                                'Save ${CurrencyFormatter.format(_arena.savingPerHour)}/hr '
+                                'on every court.',
+                                style: const TextStyle(fontFamily: 'Poppins',
+                                    fontSize: 12, fontWeight: FontWeight.w500,
+                                    color: AppColors.accent),
+                              ),
+                            ),
+                          ]),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
 
                       // ── Courts section ───────────────────────────────────
                       const Text('Select Courts',
@@ -376,7 +437,7 @@ class _ArenaDetailScreenState extends State<ArenaDetailScreen> {
 
 class _CourtCard extends StatelessWidget {
   const _CourtCard({required this.court, required this.bookingCtrl});
-  final MockCourt court;
+  final CourtModel court;
   final BookingController bookingCtrl;
 
   @override

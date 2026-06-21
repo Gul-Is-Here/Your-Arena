@@ -66,10 +66,12 @@ class EmailVerificationScreen extends GetView<AuthController> {
                 isLoading: controller.isLoading.value,
               )),
               const SizedBox(height: 14),
-              AppButton.outline(
+              Obx(() => AppButton.outline(
                 label: 'Resend Verification Email',
-                onTap: () {}, // Phase 5: resend
-              ),
+                onTap: controller.isLoading.value
+                    ? null
+                    : controller.resendVerificationEmail,
+              )),
             ],
           ),
         ),

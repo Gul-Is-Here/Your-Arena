@@ -41,7 +41,11 @@ class AppRoutes {
   static const ownerBookingDetail = '/owner/booking-detail';
   static const ownerQrScanner     = '/owner/qr-scanner';
   static const ownerEarnings      = '/owner/earnings';
+  static const ownerChatInbox     = '/owner/chat';
+  static const ownerChatThread    = '/owner/chat/thread';
   static const ownerProfile       = '/owner/profile';
+  static const featureArena       = '/owner/feature-arena';
+  static const arenaEdit          = '/owner/arena-edit';
 
   // ── Admin ──────────────────────────────────────────────────────────────────
   static const adminMain          = '/admin';
@@ -52,4 +56,8 @@ class AppRoutes {
   static const allBookings        = '/admin/bookings';
   static const revenueDashboard   = '/admin/revenue';
   static const platformSettings   = '/admin/settings';
+  static const adminArenaDetail      = '/admin/arena-detail';
+  static const adminOwnerDetail      = '/admin/owner-detail';
+  static const adminFeaturedRequests = '/admin/featured-requests';
+  static const adminFeaturedDetail   = '/admin/featured-detail';
 }

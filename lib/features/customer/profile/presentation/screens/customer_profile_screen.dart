@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:your_arena/core/routes/app_routes.dart';
 import 'package:your_arena/core/theme/app_colors.dart';
+import 'package:your_arena/features/auth/presentation/controllers/auth_controller.dart';
 
 class CustomerProfileScreen extends StatelessWidget {
   const CustomerProfileScreen({super.key});
@@ -107,7 +108,7 @@ class CustomerProfileScreen extends StatelessWidget {
                   // Danger zone
                   _SectionCard('Account', children: [
                     _ActionTile(Icons.logout_rounded, 'Sign Out', AppColors.error,
-                      () => Get.offAllNamed(AppRoutes.roleSelection)),
+                      () => Get.find<AuthController>().logout()),
                   ]),
                 ]),
               ),
