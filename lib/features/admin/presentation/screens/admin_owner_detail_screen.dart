@@ -1,27 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:your_arena/core/theme/app_colors.dart';
+import 'package:your_arena/core/utils/sport_utils.dart';
 import 'package:your_arena/features/admin/presentation/controllers/admin_controller.dart';
 import 'package:your_arena/features/admin/presentation/screens/admin_main_screen.dart';
-import 'package:your_arena/shared/mock/mock_data.dart';
+import 'package:your_arena/shared/models/arena_model.dart';
+import 'package:your_arena/shared/models/user_model.dart';
 
 class AdminOwnerDetailScreen extends StatelessWidget {
   const AdminOwnerDetailScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final owner = Get.arguments as MockOwner;
-    final ctrl  = Get.find<AdminController>();
+    final owner = Get.arguments as UserModel;
+    final ctrl = Get.find<AdminController>();
 
-    final ownerArenas = mockArenas.where((a) => a.ownerId == owner.id).toList();
-    final ownerBookings = mockBookings
-        .where((b) => ownerArenas.any((a) => a.id == b.arena.id))
-        .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
-
-    final totalRevenue = ownerBookings
-        .where((b) => b.status == 'confirmed')
-        .fold<double>(0, (s, b) => s + b.totalPrice);
+    // Get this owner's real arenas from the already-loaded Firestore list
+    final ownerArenas =
+        ctrl.arenas.where((a) => a.ownerId == owner.uid).toList();
 
     final isSuspended = owner.status == 'suspended';
 
@@ -46,10 +42,14 @@ class AdminOwnerDetailScreen extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: isSuspended
-                        ? [AppColors.error.withValues(alpha: 0.7),
-                           AppColors.error.withValues(alpha: 0.4)]
-                        : [kAdminAccent.withValues(alpha: 0.7),
-                           kAdminAccentLight.withValues(alpha: 0.4)],
+                        ? [
+                            AppColors.error.withValues(alpha: 0.7),
+                            AppColors.error.withValues(alpha: 0.4)
+                          ]
+                        : [
+                            kAdminAccent.withValues(alpha: 0.7),
+                            kAdminAccentLight.withValues(alpha: 0.4)
+                          ],
                   ),
                 ),
                 child: Column(
@@ -57,20 +57,26 @@ class AdminOwnerDetailScreen extends StatelessWidget {
                   children: [
                     const SizedBox(height: 32),
                     Container(
-                      width: 64, height: 64,
+                      width: 64,
+                      height: 64,
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.2),
                         shape: BoxShape.circle,
                       ),
-                      child: Center(child: Text(owner.initials,
-                          style: const TextStyle(fontFamily: 'Poppins',
-                              fontSize: 22, fontWeight: FontWeight.w700,
-                              color: Colors.white))),
+                      child: Center(
+                          child: Text(owner.initials,
+                              style: const TextStyle(
+                                  fontFamily: 'Poppins',
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white))),
                     ),
                     const SizedBox(height: 8),
                     Text(owner.name,
-                        style: const TextStyle(fontFamily: 'Poppins',
-                            fontSize: 18, fontWeight: FontWeight.w700,
+                        style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
                             color: Colors.white)),
                     if (isSuspended)
                       Container(
@@ -82,8 +88,10 @@ class AdminOwnerDetailScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Text('SUSPENDED',
-                            style: TextStyle(fontFamily: 'Poppins',
-                                fontSize: 9, fontWeight: FontWeight.w700,
+                            style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
                                 color: Colors.white)),
                       ),
                   ],
@@ -98,140 +106,44 @@ class AdminOwnerDetailScreen extends StatelessWidget {
               delegate: SliverChildListDelegate([
                 // ── Stats row ──────────────────────────────────────────────
                 Row(children: [
-                  _StatCard(label: 'Arenas',   value: '${ownerArenas.length}'),
-                  const SizedBox(width: 10),
-                  _StatCard(label: 'Bookings',  value: '${ownerBookings.length}'),
+                  _StatCard(label: 'Arenas', value: '${ownerArenas.length}'),
                   const SizedBox(width: 10),
                   _StatCard(
-                    label: 'Revenue',
-                    value: 'PKR ${(totalRevenue / 1000).toStringAsFixed(1)}k',
-                    accent: true,
-                  ),
+                      label: 'Active',
+                      value:
+                          '${ownerArenas.where((a) => a.status == 'active').length}'),
+                  const SizedBox(width: 10),
+                  _StatCard(
+                      label: 'Pending',
+                      value:
+                          '${ownerArenas.where((a) => a.status == 'pending').length}',
+                      accent: true),
                 ]),
                 const SizedBox(height: 12),
 
                 // ── Contact info ──────────────────────────────────────────
                 _SectionCard(title: 'Contact Info', children: [
-                  _Row('Phone',  owner.phone),
-                  _Row('Email',  owner.email),
-                  _Row('City',   owner.city),
-                  _Row('Joined', _fmt(owner.joinedAt)),
-                  _Row('Status', isSuspended ? 'Suspended' : 'Active',
-                      valueColor: isSuspended
-                          ? AppColors.error
-                          : AppColors.primary),
+                  _InfoRow('Phone', owner.phone),
+                  _InfoRow('Email', owner.email),
+                  _InfoRow('City', owner.city),
+                  _InfoRow('Joined', _fmt(owner.createdAt)),
+                  _InfoRow('Status', isSuspended ? 'Suspended' : 'Active',
+                      valueColor:
+                          isSuspended ? AppColors.error : AppColors.primary),
+                  if (owner.jazzcashNumber != null)
+                    _InfoRow('JazzCash', owner.jazzcashNumber!),
+                  if (owner.accountTitle != null)
+                    _InfoRow('Acct Title', owner.accountTitle!),
                 ]),
                 const SizedBox(height: 12),
 
                 // ── Owner's arenas ─────────────────────────────────────────
                 if (ownerArenas.isNotEmpty) ...[
-                  _SectionCard(title: 'Arenas (${ownerArenas.length})', children: [
-                    ...ownerArenas.map((a) {
-                      final (statusLabel, statusColor) = switch (a.status) {
-                        'active'    => ('Active',    AppColors.primary),
-                        'pending'   => ('Pending',   AppColors.warning),
-                        'suspended' => ('Suspended', AppColors.error),
-                        _           => ('Unknown',   AppColors.darkTextHint),
-                      };
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.darkBg,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(children: [
-                          Icon(sportIcon(a.sport),
-                              color: kAdminAccentLight, size: 18),
-                          const SizedBox(width: 10),
-                          Expanded(child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                            Text(a.name,
-                                style: const TextStyle(fontFamily: 'Poppins',
-                                    fontSize: 12, fontWeight: FontWeight.w600,
-                                    color: AppColors.darkTextPrimary)),
-                            Text('${a.area}, ${a.city}',
-                                style: const TextStyle(fontFamily: 'Poppins',
-                                    fontSize: 10, color: AppColors.darkTextHint)),
-                          ])),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: statusColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(statusLabel,
-                                style: TextStyle(fontFamily: 'Poppins',
-                                    fontSize: 9, fontWeight: FontWeight.w700,
-                                    color: statusColor)),
-                          ),
-                        ]),
-                      );
-                    }),
-                  ]),
-                  const SizedBox(height: 12),
-                ],
-
-                // ── Recent bookings ────────────────────────────────────────
-                if (ownerBookings.isNotEmpty) ...[
                   _SectionCard(
-                    title: 'Recent Bookings (${ownerBookings.length})',
-                    children: [
-                      ...ownerBookings.take(5).map((b) {
-                        final aName = b.arena.name;
-
-                        final (sl, sc) = switch (b.status) {
-                          'confirmed' => ('Confirmed', AppColors.primary),
-                          'pending'   => ('Pending',   AppColors.warning),
-                          'cancelled' => ('Cancelled', AppColors.error),
-                          _           => ('Unknown',   AppColors.darkTextHint),
-                        };
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppColors.darkBg,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(children: [
-                            Expanded(child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                              Text(aName,
-                                  style: const TextStyle(fontFamily: 'Poppins',
-                                      fontSize: 12, fontWeight: FontWeight.w600,
-                                      color: AppColors.darkTextPrimary)),
-                              Text(_fmt(b.date),
-                                  style: const TextStyle(fontFamily: 'Poppins',
-                                      fontSize: 10, color: AppColors.darkTextHint)),
-                            ])),
-                            Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                              Text('PKR ${b.totalPrice.toStringAsFixed(0)}',
-                                  style: const TextStyle(fontFamily: 'Poppins',
-                                      fontSize: 11, fontWeight: FontWeight.w700,
-                                      color: AppColors.darkTextPrimary)),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: sc.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
-                                child: Text(sl,
-                                    style: TextStyle(fontFamily: 'Poppins',
-                                        fontSize: 9, fontWeight: FontWeight.w700,
-                                        color: sc)),
-                              ),
-                            ]),
-                          ]),
-                        );
-                      }),
-                    ],
-                  ),
+                      title: 'Arenas (${ownerArenas.length})',
+                      children: [
+                        ...ownerArenas.map((a) => _ArenaTile(arena: a)),
+                      ]),
                   const SizedBox(height: 12),
                 ],
 
@@ -260,14 +172,17 @@ class AdminOwnerDetailScreen extends StatelessWidget {
                           isSuspended
                               ? Icons.play_circle_rounded
                               : Icons.block_rounded,
-                          color: isSuspended ? AppColors.primary : AppColors.error,
+                          color:
+                              isSuspended ? AppColors.primary : AppColors.error,
                           size: 18,
                         ),
                         const SizedBox(width: 8),
                         Text(
                           isSuspended ? 'Reactivate Owner' : 'Suspend Owner',
-                          style: TextStyle(fontFamily: 'Poppins',
-                              fontSize: 14, fontWeight: FontWeight.w700,
+                          style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
                               color: isSuspended
                                   ? AppColors.primary
                                   : AppColors.error),
@@ -288,56 +203,124 @@ class AdminOwnerDetailScreen extends StatelessWidget {
       '${d.day}/${d.month}/${d.year.toString().substring(2)}';
 
   void _showSuspendDialog(
-      BuildContext context, AdminController ctrl, MockOwner owner) {
+      BuildContext context, AdminController ctrl, UserModel owner) {
     Get.dialog(AlertDialog(
       backgroundColor: AppColors.darkCard,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: const Text('Suspend Owner?',
-          style: TextStyle(fontFamily: 'Poppins',
-              fontSize: 16, fontWeight: FontWeight.w700,
+          style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
               color: AppColors.darkTextPrimary)),
       content: Text(
           '${owner.name}\'s account will be suspended and all their arenas hidden.',
-          style: const TextStyle(fontFamily: 'Poppins',
-              fontSize: 13, color: AppColors.darkTextSecondary)),
+          style: const TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 13,
+              color: AppColors.darkTextSecondary)),
       actions: [
-        TextButton(onPressed: Get.back,
+        TextButton(
+            onPressed: Get.back,
             child: const Text('Cancel',
                 style: TextStyle(color: AppColors.darkTextHint))),
         TextButton(
-          onPressed: () => ctrl.suspendOwner(owner.id),
+          onPressed: () => ctrl.suspendOwner(owner.uid),
           child: const Text('Suspend',
-              style: TextStyle(color: AppColors.error,
-                  fontWeight: FontWeight.w700)),
+              style: TextStyle(
+                  color: AppColors.error, fontWeight: FontWeight.w700)),
         ),
       ],
     ));
   }
 
   void _showReactivateDialog(
-      BuildContext context, AdminController ctrl, MockOwner owner) {
+      BuildContext context, AdminController ctrl, UserModel owner) {
     Get.dialog(AlertDialog(
       backgroundColor: AppColors.darkCard,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: const Text('Reactivate Owner?',
-          style: TextStyle(fontFamily: 'Poppins',
-              fontSize: 16, fontWeight: FontWeight.w700,
+          style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
               color: AppColors.darkTextPrimary)),
       content: Text('${owner.name}\'s account will be restored.',
-          style: const TextStyle(fontFamily: 'Poppins',
-              fontSize: 13, color: AppColors.darkTextSecondary)),
+          style: const TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 13,
+              color: AppColors.darkTextSecondary)),
       actions: [
-        TextButton(onPressed: Get.back,
+        TextButton(
+            onPressed: Get.back,
             child: const Text('Cancel',
                 style: TextStyle(color: AppColors.darkTextHint))),
         TextButton(
-          onPressed: () => ctrl.reactivateOwner(owner.id),
+          onPressed: () => ctrl.reactivateOwner(owner.uid),
           child: const Text('Reactivate',
-              style: TextStyle(color: AppColors.primary,
-                  fontWeight: FontWeight.w700)),
+              style: TextStyle(
+                  color: AppColors.primary, fontWeight: FontWeight.w700)),
         ),
       ],
     ));
+  }
+}
+
+// ── Arena tile ───────────────────────────────────────────────────────────────
+
+class _ArenaTile extends StatelessWidget {
+  const _ArenaTile({required this.arena});
+  final ArenaModel arena;
+
+  @override
+  Widget build(BuildContext context) {
+    final (statusLabel, statusColor) = switch (arena.status) {
+      'active' => ('Active', AppColors.primary),
+      'pending' => ('Pending', AppColors.warning),
+      'suspended' => ('Suspended', AppColors.error),
+      _ => ('Unknown', AppColors.darkTextHint),
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.darkBg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(children: [
+        Icon(sportIcon(arena.courts.isNotEmpty ? arena.courts.first.sport : ''),
+            color: kAdminAccentLight, size: 18),
+        const SizedBox(width: 10),
+        Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(arena.name,
+              style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.darkTextPrimary)),
+          Text('${arena.area}, ${arena.city}',
+              style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 10,
+                  color: AppColors.darkTextHint)),
+        ])),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: statusColor.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(statusLabel,
+              style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  color: statusColor)),
+        ),
+      ]),
+    );
   }
 }
 
@@ -366,13 +349,18 @@ class _StatCard extends StatelessWidget {
         ),
         child: Column(children: [
           Text(value,
-              style: TextStyle(fontFamily: 'Poppins',
-                  fontSize: 16, fontWeight: FontWeight.w700,
-                  color: accent ? kAdminAccentLight : AppColors.darkTextPrimary)),
+              style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color:
+                      accent ? kAdminAccentLight : AppColors.darkTextPrimary)),
           const SizedBox(height: 2),
           Text(label,
-              style: const TextStyle(fontFamily: 'Poppins',
-                  fontSize: 10, color: AppColors.darkTextHint)),
+              style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 10,
+                  color: AppColors.darkTextHint)),
         ]),
       ),
     );
@@ -395,8 +383,10 @@ class _SectionCard extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title,
-            style: const TextStyle(fontFamily: 'Poppins',
-                fontSize: 13, fontWeight: FontWeight.w700,
+            style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
                 color: AppColors.darkTextPrimary)),
         const SizedBox(height: 12),
         ...children,
@@ -405,8 +395,8 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
-class _Row extends StatelessWidget {
-  const _Row(this.label, this.value, {this.valueColor});
+class _InfoRow extends StatelessWidget {
+  const _InfoRow(this.label, this.value, {this.valueColor});
   final String label, value;
   final Color? valueColor;
 
@@ -418,13 +408,17 @@ class _Row extends StatelessWidget {
         SizedBox(
           width: 80,
           child: Text(label,
-              style: const TextStyle(fontFamily: 'Poppins',
-                  fontSize: 12, color: AppColors.darkTextSecondary)),
+              style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12,
+                  color: AppColors.darkTextSecondary)),
         ),
         Expanded(
           child: Text(value,
-              style: TextStyle(fontFamily: 'Poppins',
-                  fontSize: 12, fontWeight: FontWeight.w600,
+              style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                   color: valueColor ?? AppColors.darkTextPrimary)),
         ),
       ]),

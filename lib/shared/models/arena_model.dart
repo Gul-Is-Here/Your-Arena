@@ -40,6 +40,7 @@ class ArenaModel {
     this.discountPercent = 0,
     this.featuredUntil,
     this.coverImageUrl,
+    this.imageUrls = const [],
   });
 
   final String id;
@@ -86,7 +87,16 @@ class ArenaModel {
   final DateTime? featuredUntil;
 
   // ── Media ─────────────────────────────────────────────────────────────────
+  /// All uploaded photo URLs. First element is used as the cover image.
+  final List<String> imageUrls;
+
+  /// Legacy single-URL field — kept for backward compat. Prefer [imageUrls].
   final String? coverImageUrl;
+
+  /// The best available cover image URL. Returns first imageUrl or falls back
+  /// to the legacy coverImageUrl field.
+  String? get coverImage =>
+      imageUrls.isNotEmpty ? imageUrls.first : coverImageUrl;
 
   final DateTime createdAt;
 
@@ -181,6 +191,7 @@ class ArenaModel {
           ? FirebaseService.fromTimestamp(d['featuredUntil'])
           : null,
       coverImageUrl:  d['coverImageUrl']  as String?,
+      imageUrls:      List<String>.from(d['imageUrls'] as List? ?? []),
       createdAt:      FirebaseService.fromTimestamp(d['createdAt']),
     );
   }
@@ -211,6 +222,7 @@ class ArenaModel {
             ? FirebaseService.toTimestamp(featuredUntil!)
             : null,
         if (coverImageUrl != null) 'coverImageUrl': coverImageUrl,
+        'imageUrls':      imageUrls,
         'createdAt':      FirebaseService.toTimestamp(createdAt),
       };
 
@@ -240,6 +252,7 @@ class ArenaModel {
     int? discountPercent,
     DateTime? featuredUntil,
     String? coverImageUrl,
+    List<String>? imageUrls,
     DateTime? createdAt,
   }) =>
       ArenaModel(
@@ -267,6 +280,7 @@ class ArenaModel {
         discountPercent:discountPercent ?? this.discountPercent,
         featuredUntil:  featuredUntil  ?? this.featuredUntil,
         coverImageUrl:  coverImageUrl  ?? this.coverImageUrl,
+        imageUrls:      imageUrls      ?? this.imageUrls,
         createdAt:      createdAt      ?? this.createdAt,
       );
 

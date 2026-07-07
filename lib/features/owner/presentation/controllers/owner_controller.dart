@@ -1,16 +1,25 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:get/get.dart';
 import 'package:your_arena/core/routes/app_routes.dart';
 import 'package:your_arena/features/auth/presentation/controllers/auth_controller.dart';
-import 'package:your_arena/shared/mock/mock_data.dart'; // MockBooking + owner/booking helpers still mock (Phase 5)
+import 'package:your_arena/shared/mock/mock_data.dart'; // MockCourt — still used for arena registration form
 import 'package:your_arena/shared/models/arena_model.dart';
+import 'package:your_arena/shared/models/booking_model.dart';
 import 'package:your_arena/shared/models/court_model.dart';
+import 'package:your_arena/shared/models/featured_request_model.dart';
 import 'package:your_arena/shared/repositories/interfaces/i_arena_repository.dart';
+import 'package:your_arena/shared/repositories/interfaces/i_booking_repository.dart';
+import 'package:your_arena/shared/repositories/interfaces/i_featured_repository.dart';
 import 'package:your_arena/shared/widgets/app_snackbar.dart';
 
 class OwnerController extends GetxController {
   // ── Repository ─────────────────────────────────────────────────────────────
-  late final IArenaRepository _arenaRepo;
+  late final IArenaRepository    _arenaRepo;
+  late final IBookingRepository  _bookingRepo;
+  late final IFeaturedRepository _featuredRepo;
 
   // ── Current owner (mock profile — Phase 5 will load from Firestore) ────────
   final owner = currentOwner.obs;
@@ -23,9 +32,10 @@ class OwnerController extends GetxController {
   final selectedTabIndex = 0.obs;
 
   // ── Bookings ──────────────────────────────────────────────────────────────
-  final allOwnerBookings    = <MockBooking>[].obs;
-  final bookingFilterStatus = 'all'.obs;   // 'all'|'pending_payment'|'payment_submitted'|'confirmed'|'completed'|'cancelled'
-  final selectedArenaFilter = 'all'.obs;  // 'all' | arenaId
+  final allOwnerBookings    = <BookingModel>[].obs;
+  final bookingFilterStatus = 'all'.obs;   // 'all'|'payment_submitted'|'confirmed'|'completed'|'cancelled'
+  final selectedArenaFilter = 'all'.obs;   // 'all' | arenaId
+  StreamSubscription<List<BookingModel>>? _bookingsSub;
 
   // ── Analytics ─────────────────────────────────────────────────────────────
   final earningsRange = 'week'.obs;   // 'week' | 'month' | 'year'
@@ -52,7 +62,9 @@ class OwnerController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _arenaRepo = Get.find<IArenaRepository>();
+    _arenaRepo    = Get.find<IArenaRepository>();
+    _bookingRepo  = Get.find<IBookingRepository>();
+    _featuredRepo = Get.find<IFeaturedRepository>();
     // Seed reactive map from the global override map (includes demo discounts)
     discountOverrides.assignAll(mockDiscountOverrides);
     _loadArenas(); // bookings + featured requests are loaded after arenas resolve
@@ -75,33 +87,57 @@ class OwnerController extends GetxController {
       print('[_loadArenas] ERROR: $e\n$st');
     } finally {
       isLoading.value = false;
-      _loadBookings();
-      _loadFeaturedRequests();
+      _subscribeBookings();
+      unawaited(_loadFeaturedRequests());
     }
   }
 
-  void _loadBookings() {
+  void _subscribeBookings() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+
     isLoading.value = true;
-    Future.delayed(const Duration(milliseconds: 300), () {
-      // Owner sees bookings for all their arenas (still mock — Phase 5)
-      final myArenaIds = ownArenas.map((a) => a.id).toSet();
-      allOwnerBookings.assignAll(
-        myArenaIds.isEmpty
-            ? <MockBooking>[]
-            : mockBookings.where((b) => myArenaIds.contains(b.arena.id)).toList(),
-      );
-      isLoading.value = false;
-    });
+    _bookingsSub?.cancel();
+    _bookingsSub = _bookingRepo.streamBookingsByOwner(uid).listen(
+      (list) {
+        // ── Detect new payment_submitted bookings ──────────────────────────
+        // Only notify after the initial load (when allOwnerBookings is non-empty).
+        if (allOwnerBookings.isNotEmpty) {
+          final prevIds = allOwnerBookings.map((b) => b.id).toSet();
+          for (final b in list) {
+            if (b.status == 'payment_submitted' && !prevIds.contains(b.id)) {
+              AppSnackbar.info(
+                'New booking — ${b.arenaName}: ${b.customerName} submitted payment proof',
+              );
+            }
+          }
+        }
+
+        allOwnerBookings.assignAll(list);
+        isLoading.value = false;
+      },
+      onError: (e, st) {
+        // ignore: avoid_print
+        print('[_subscribeBookings] ERROR: $e\n$st');
+        isLoading.value = false;
+      },
+    );
+  }
+
+  @override
+  void onClose() {
+    _bookingsSub?.cancel();
+    super.onClose();
   }
 
   // ── Computed getters ──────────────────────────────────────────────────────
 
   List<ArenaModel> get myArenas => ownArenas.toList();
 
-  List<MockBooking> get filteredBookings {
+  List<BookingModel> get filteredBookings {
     var list = allOwnerBookings.toList();
     if (selectedArenaFilter.value != 'all') {
-      list = list.where((b) => b.arena.id == selectedArenaFilter.value).toList();
+      list = list.where((b) => b.arenaId == selectedArenaFilter.value).toList();
     }
     if (bookingFilterStatus.value != 'all') {
       list = list.where((b) => b.status == bookingFilterStatus.value).toList();
@@ -109,7 +145,7 @@ class OwnerController extends GetxController {
     return list..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  List<MockBooking> get pendingApprovals =>
+  List<BookingModel> get pendingApprovals =>
       allOwnerBookings.where((b) => b.status == 'payment_submitted').toList();
 
   int get pendingCount => pendingApprovals.length;
@@ -120,9 +156,9 @@ class OwnerController extends GetxController {
     final today = DateTime.now();
     return allOwnerBookings
         .where((b) =>
-            b.status == 'confirmed' || b.status == 'completed'
-            && b.date.day == today.day
-            && b.date.month == today.month)
+            (b.status == 'confirmed' || b.status == 'completed') &&
+            b.date.day == today.day &&
+            b.date.month == today.month)
         .fold(0.0, (sum, b) => sum + b.totalPrice);
   }
 
@@ -134,10 +170,9 @@ class OwnerController extends GetxController {
         .length;
   }
 
-  double get totalEarnings =>
-      allOwnerBookings
-          .where((b) => b.status == 'confirmed' || b.status == 'completed')
-          .fold(0.0, (sum, b) => sum + b.totalPrice);
+  double get totalEarnings => allOwnerBookings
+      .where((b) => b.status == 'confirmed' || b.status == 'completed')
+      .fold(0.0, (sum, b) => sum + b.totalPrice);
 
   int get confirmedThisMonth {
     final now = DateTime.now();
@@ -149,7 +184,7 @@ class OwnerController extends GetxController {
         .length;
   }
 
-  /// Mock weekly revenue: 7 values (Mon→Sun) per arena aggregate
+  /// Static weekly revenue placeholder — replace with real aggregation later.
   List<double> get weeklyRevenue =>
       [24000, 31000, 18000, 42000, 37000, 55000, 48000];
 
@@ -162,33 +197,34 @@ class OwnerController extends GetxController {
     final map = <String, double>{};
     for (final b in allOwnerBookings) {
       if (b.status == 'confirmed' || b.status == 'completed') {
-        map[b.arena.name] = (map[b.arena.name] ?? 0) + b.totalPrice;
+        map[b.arenaName] = (map[b.arenaName] ?? 0) + b.totalPrice;
       }
     }
     return map;
   }
 
-  // ── Booking actions ───────────────────────────────────────────────────────
+  // ── Booking actions — Firestore ───────────────────────────────────────────
 
   Future<void> approveBooking(String bookingId, {String note = ''}) async {
     final idx = allOwnerBookings.indexWhere((b) => b.id == bookingId);
     if (idx == -1) return;
-    final b = allOwnerBookings[idx];
-    allOwnerBookings[idx] = MockBooking(
-      id: b.id, arena: b.arena, courts: b.courts,
-      date: b.date, startTime: b.startTime, endTime: b.endTime,
-      totalPrice: b.totalPrice, transactionId: b.transactionId,
-      status: 'confirmed',
-      ownerNote: note.isNotEmpty ? note : 'Payment verified. See you at the arena!',
-      isCheckedIn: b.isCheckedIn,
-    );
-    allOwnerBookings.refresh();
-    AppSnackbar.success('Booking confirmed successfully');
-    Get.back();
+    final ownerNote = note.isNotEmpty ? note : 'Payment verified. See you at the arena!';
+    try {
+      await _bookingRepo.updateBookingStatus(
+        bookingId, 'confirmed', ownerNote: ownerNote);
+      allOwnerBookings[idx] = allOwnerBookings[idx].copyWith(
+          status: 'confirmed', ownerNote: ownerNote);
+      allOwnerBookings.refresh();
+      AppSnackbar.success('Booking confirmed successfully');
+      Get.back();
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('[approveBooking] ERROR: $e\n$st');
+      AppSnackbar.error('Failed to approve: ${e.toString()}');
+    }
   }
 
   /// Check in a customer at the venue by scanning their QR code.
-  /// The booking status stays 'confirmed'; [isCheckedIn] becomes true.
   Future<void> checkInBooking(String bookingId) async {
     final idx = allOwnerBookings.indexWhere((b) => b.id == bookingId);
     if (idx == -1) {
@@ -204,16 +240,17 @@ class OwnerController extends GetxController {
       AppSnackbar.warning('Only confirmed bookings can be checked in');
       return;
     }
-    allOwnerBookings[idx] = MockBooking(
-      id: b.id, arena: b.arena, courts: b.courts,
-      date: b.date, startTime: b.startTime, endTime: b.endTime,
-      totalPrice: b.totalPrice, transactionId: b.transactionId,
-      status: 'confirmed',
-      ownerNote: b.ownerNote,
-      isCheckedIn: true,
-    );
-    allOwnerBookings.refresh();
-    AppSnackbar.success('Customer checked in successfully! 🎯');
+    try {
+      await _bookingRepo.updateBookingStatus(
+        bookingId, 'confirmed', isCheckedIn: true);
+      allOwnerBookings[idx] = b.copyWith(isCheckedIn: true);
+      allOwnerBookings.refresh();
+      AppSnackbar.success('Customer checked in successfully!');
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('[checkInBooking] ERROR: $e\n$st');
+      AppSnackbar.error('Check-in failed: ${e.toString()}');
+    }
   }
 
   // ── Discount management ───────────────────────────────────────────────────
@@ -223,19 +260,45 @@ class OwnerController extends GetxController {
       discountOverrides[arenaId] ?? 0;
 
   /// Set or clear a discount for [arenaId].
-  /// [percent] = 0 removes the discount entirely.
-  void setArenaDiscount(String arenaId, int percent) {
+  /// Writes to Firestore and updates the local arena list immediately.
+  Future<void> setArenaDiscount(String arenaId, int percent) async {
+    final idx = ownArenas.indexWhere((a) => a.id == arenaId);
+    // Capture original before any change so we can rollback on error
+    final originalPercent = idx != -1 ? ownArenas[idx].discountPercent : 0;
+
+    // ── Optimistic local update ───────────────────────────────────────────
     if (percent == 0) {
-      mockDiscountOverrides.remove(arenaId);
       discountOverrides.remove(arenaId);
     } else {
-      mockDiscountOverrides[arenaId] = percent;
       discountOverrides[arenaId] = percent;
     }
-    final label = percent == 0
-        ? 'Discount removed'
-        : '$percent% discount is now live for customers';
-    AppSnackbar.success(label);
+    if (idx != -1) {
+      ownArenas[idx] = ownArenas[idx].copyWith(discountPercent: percent);
+      ownArenas.refresh();
+    }
+
+    try {
+      // Persist to Firestore — customer ArenaModel reads discountPercent from here
+      await _arenaRepo.updateDiscount(arenaId, percent);
+      final label = percent == 0
+          ? 'Discount removed'
+          : '$percent% discount is now live for customers';
+      AppSnackbar.success(label);
+    } catch (e, st) {
+      // ── Rollback on failure ─────────────────────────────────────────────
+      if (originalPercent == 0) {
+        discountOverrides.remove(arenaId);
+      } else {
+        discountOverrides[arenaId] = originalPercent;
+      }
+      if (idx != -1) {
+        ownArenas[idx] = ownArenas[idx].copyWith(discountPercent: originalPercent);
+        ownArenas.refresh();
+      }
+      // ignore: avoid_print
+      print('[setArenaDiscount] ERROR: $e\n$st');
+      AppSnackbar.error('Failed to update discount');
+    }
   }
 
   Future<void> rejectBooking(String bookingId, String reason) async {
@@ -245,49 +308,54 @@ class OwnerController extends GetxController {
     }
     final idx = allOwnerBookings.indexWhere((b) => b.id == bookingId);
     if (idx == -1) return;
-    final b = allOwnerBookings[idx];
-    allOwnerBookings[idx] = MockBooking(
-      id: b.id, arena: b.arena, courts: b.courts,
-      date: b.date, startTime: b.startTime, endTime: b.endTime,
-      totalPrice: b.totalPrice, transactionId: b.transactionId,
-      status: 'rejected',
-      ownerNote: reason.trim(),
-    );
-    allOwnerBookings.refresh();
-    AppSnackbar.info('Booking rejected');
-    Get.back();
+    try {
+      await _bookingRepo.updateBookingStatus(
+        bookingId, 'rejected', ownerNote: reason.trim());
+      allOwnerBookings[idx] = allOwnerBookings[idx].copyWith(
+          status: 'rejected', ownerNote: reason.trim());
+      allOwnerBookings.refresh();
+      AppSnackbar.info('Booking rejected');
+      Get.back();
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('[rejectBooking] ERROR: $e\n$st');
+      AppSnackbar.error('Failed to reject: ${e.toString()}');
+    }
   }
 
   // ── Featured arena requests ───────────────────────────────────────────────
 
   /// All featured requests submitted by this owner.
-  final featuredRequests = <MockFeaturedRequest>[].obs;
+  final featuredRequests = <FeaturedRequestModel>[].obs;
 
-  void _loadFeaturedRequests() {
-    final myArenaIds = ownArenas.map((a) => a.id).toSet();
-    featuredRequests.assignAll(
-      mockFeaturedRequests
-          .where((r) => myArenaIds.contains(r.arenaId))
-          .toList()
-        ..sort((a, b) => b.requestedAt.compareTo(a.requestedAt)),
-    );
+  Future<void> _loadFeaturedRequests() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    try {
+      final list = await _featuredRepo.getRequestsByOwner(uid);
+      featuredRequests.assignAll(list);
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('[_loadFeaturedRequests] ERROR: $e\n$st');
+    }
   }
 
   /// Get the active featured request for a specific arena, or null.
-  MockFeaturedRequest? activeFeaturedRequest(String arenaId) {
+  FeaturedRequestModel? activeFeaturedRequest(String arenaId) {
     return featuredRequests.firstWhereOrNull(
         (r) => r.arenaId == arenaId && r.isActive);
   }
 
   /// Get latest pending request (awaiting payment / admin approval) for an arena.
-  MockFeaturedRequest? pendingFeaturedRequest(String arenaId) {
+  FeaturedRequestModel? pendingFeaturedRequest(String arenaId) {
     return featuredRequests.firstWhereOrNull(
         (r) => r.arenaId == arenaId &&
             (r.status == 'pending_payment' || r.status == 'payment_submitted'));
   }
 
-  /// Submit a new featured arena request.
-  void submitFeaturedRequest(String arenaId, int durationDays, double amount) {
+  /// Submit a new featured arena request — saves to Firestore.
+  Future<void> submitFeaturedRequest(
+      String arenaId, int durationDays, double amount) async {
     // Guard: don't allow duplicate active/pending requests
     if (pendingFeaturedRequest(arenaId) != null) {
       AppSnackbar.warning('A request for this arena is already pending');
@@ -297,21 +365,41 @@ class OwnerController extends GetxController {
       AppSnackbar.warning('This arena is already featured');
       return;
     }
-    final request = MockFeaturedRequest(
-      id: 'fr_${DateTime.now().millisecondsSinceEpoch}',
-      arenaId: arenaId,
-      ownerId: owner.value.id,
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final arenaName =
+        ownArenas.firstWhereOrNull((a) => a.id == arenaId)?.name ?? arenaId;
+    final request = FeaturedRequestModel(
+      id:           '',              // Firestore generates the ID
+      arenaId:      arenaId,
+      arenaName:    arenaName,
+      ownerId:      uid,
       durationDays: durationDays,
-      amount: amount,
-      status: 'payment_submitted', // mock: skip pending_payment step
-      requestedAt: DateTime.now(),
+      amount:       amount,
+      status:       'payment_submitted',
+      requestedAt:  DateTime.now(),
     );
-    mockFeaturedRequests.insert(0, request);
-    featuredRequests.insert(0, request);
-    AppSnackbar.success(
-      'Featured request submitted! Admin will review within 24 hours.',
-    );
-    Get.back();
+    try {
+      final docId = await _featuredRepo.createRequest(request);
+      // Optimistic local insert with the real document ID
+      featuredRequests.insert(0,
+          FeaturedRequestModel(
+            id:           docId,
+            arenaId:      request.arenaId,
+            arenaName:    request.arenaName,
+            ownerId:      request.ownerId,
+            durationDays: request.durationDays,
+            amount:       request.amount,
+            status:       request.status,
+            requestedAt:  request.requestedAt,
+          ));
+      AppSnackbar.success(
+          'Featured request submitted! Admin will review within 24 hours.');
+      Get.back();
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('[submitFeaturedRequest] ERROR: $e\n$st');
+      AppSnackbar.error('Failed to submit request: ${e.toString()}');
+    }
   }
 
   // ── Arena registration ────────────────────────────────────────────────────
@@ -350,6 +438,31 @@ class OwnerController extends GetxController {
     try {
       final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
 
+      // ── Upload images to Firebase Storage ──────────────────────────────────
+      if (uid.isEmpty) {
+        AppSnackbar.error('Not logged in. Please sign in and try again.');
+        return false;
+      }
+      final imageUrls = <String>[];
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      // ignore: avoid_print
+      print('[Storage] Uploading ${imagePaths.length} images for uid=$uid  bucket=${FirebaseStorage.instance.bucket}');
+      for (int i = 0; i < imagePaths.length; i++) {
+        final path = 'arenas/$uid/${ts}_$i.jpg';
+        // ignore: avoid_print
+        print('[Storage] [$i] uploading → $path  (file: ${imagePaths[i]})');
+        final ref = FirebaseStorage.instance.ref(path);
+        final task = await ref.putFile(File(imagePaths[i]));
+        // ignore: avoid_print
+        print('[Storage] [$i] upload state: ${task.state}  bytes: ${task.bytesTransferred}');
+        final url = await ref.getDownloadURL();
+        // ignore: avoid_print
+        print('[Storage] [$i] url: $url');
+        imageUrls.add(url);
+      }
+      // ignore: avoid_print
+      print('[Storage] All uploads done. imageUrls=$imageUrls');
+
       // Convert MockCourt → CourtModel
       final courtModels = courts.asMap().entries.map((e) => CourtModel(
         id: 'court_${DateTime.now().millisecondsSinceEpoch}_${e.key}',
@@ -373,13 +486,14 @@ class OwnerController extends GetxController {
         facilities:     newArenaFacilities.toList(),
         courts:         courtModels,
         ownerName:      owner.value.name,
-        ownerPhone:     '',                  // Phase 5: load from user profile
+        ownerPhone:     '',
         ownerId:        uid,
         jazzcashNumber: newArenaJazzcash.value,
         accountTitle:   newArenaAccount.value,
         status:         'pending',
         createdAt:      DateTime.now(),
-        // TODO Phase 4: upload imagePaths to Firebase Storage → store URLs here
+        imageUrls:      imageUrls,
+        coverImageUrl:  imageUrls.isNotEmpty ? imageUrls.first : null,
       );
 
       await _arenaRepo.createArena(arena);

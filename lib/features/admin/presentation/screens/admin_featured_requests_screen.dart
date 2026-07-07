@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:your_arena/core/theme/app_colors.dart';
 import 'package:your_arena/core/utils/currency_formatter.dart';
 import 'package:your_arena/features/admin/presentation/controllers/admin_controller.dart';
-import 'package:your_arena/shared/mock/mock_data.dart';
+import 'package:your_arena/shared/models/featured_request_model.dart';
 
 const _kGold  = Color(0xFFF59E0B);
 const _kGoldL = Color(0xFFFBBF24);
@@ -39,7 +39,8 @@ class AdminFeaturedRequestsScreen extends StatelessWidget {
             if (count == 0) return const SizedBox.shrink();
             return Container(
               margin: const EdgeInsets.only(right: 16),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: _kGold.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(20),
@@ -62,22 +63,29 @@ class AdminFeaturedRequestsScreen extends StatelessWidget {
       ),
       body: Column(
         children: [
-          // ── Filter tabs ───────────────────────────────────────────────────
+          // ── Filter tabs ─────────────────────────────────────────────────
           Obx(() {
             final current = ctrl.featuredStatusFilter.value;
             return _FilterTabs(ctrl: ctrl, currentFilter: current);
           }),
           const SizedBox(height: 8),
-          // ── List ──────────────────────────────────────────────────────────
+          // ── List ────────────────────────────────────────────────────────
           Expanded(
             child: Obx(() {
+              if (ctrl.isLoading.value) {
+                return const Center(
+                    child: CircularProgressIndicator(color: _kGold));
+              }
               final list = ctrl.filteredFeaturedRequests;
-              if (list.isEmpty) return _EmptyState(filter: ctrl.featuredStatusFilter.value);
+              if (list.isEmpty) {
+                return _EmptyState(filter: ctrl.featuredStatusFilter.value);
+              }
               return ListView.builder(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 itemCount: list.length,
                 itemBuilder: (_, i) => _FeaturedRequestTile(
                   request: list[i],
+                  ctrl: ctrl,
                   onReview: () => ctrl.goToFeaturedDetail(list[i]),
                 ),
               );
@@ -97,9 +105,9 @@ class _FilterTabs extends StatelessWidget {
   final String currentFilter;
 
   static const _tabs = [
-    ('all', 'All'),
-    ('pending', 'Pending'),
-    ('active', 'Active'),
+    ('all',      'All'),
+    ('pending',  'Pending'),
+    ('active',   'Active'),
     ('rejected', 'Rejected'),
   ];
 
@@ -160,15 +168,21 @@ class _FilterTabs extends StatelessWidget {
 class _FeaturedRequestTile extends StatelessWidget {
   const _FeaturedRequestTile({
     required this.request,
+    required this.ctrl,
     required this.onReview,
   });
-  final MockFeaturedRequest request;
-  final VoidCallback onReview;
+  final FeaturedRequestModel request;
+  final AdminController      ctrl;
+  final VoidCallback         onReview;
 
   @override
   Widget build(BuildContext context) {
-    final arena = mockArenas.firstWhereOrNull((a) => a.id == request.arenaId);
-    final owner = mockOwners.firstWhereOrNull((o) => o.id == request.ownerId);
+    // Look up owner name from already-loaded owners list
+    final ownerName = ctrl.owners
+            .firstWhereOrNull((o) => o.uid == request.ownerId)
+            ?.name ??
+        'Owner';
+
     final (statusLabel, statusColor) = _statusStyle(request.status);
 
     return GestureDetector(
@@ -189,7 +203,8 @@ class _FeaturedRequestTile extends StatelessWidget {
         child: Row(children: [
           // Icon
           Container(
-            width: 46, height: 46,
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
@@ -211,7 +226,7 @@ class _FeaturedRequestTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  arena?.name ?? request.arenaId,
+                  request.arenaName,
                   style: const TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 13,
@@ -220,7 +235,7 @@ class _FeaturedRequestTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${owner?.name ?? 'Owner'}  ·  ${request.durationDays}d plan  ·  ${CurrencyFormatter.format(request.amount)}',
+                  '$ownerName  ·  ${request.durationDays}d plan  ·  ${CurrencyFormatter.format(request.amount)}',
                   style: const TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 11,
@@ -245,7 +260,8 @@ class _FeaturedRequestTile extends StatelessWidget {
           // CTA
           if (request.status == 'payment_submitted')
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                     colors: [_kGold, _kGoldL],
@@ -278,7 +294,7 @@ class _FeaturedRequestTile extends StatelessWidget {
         _                   => ('Pending Payment', AppColors.darkTextHint),
       };
 
-  String _dateLabel(MockFeaturedRequest r) {
+  String _dateLabel(FeaturedRequestModel r) {
     if (r.status == 'active' && r.endDate != null) {
       final days = r.endDate!.difference(DateTime.now()).inDays;
       return days > 0 ? 'Expires in ${days}d' : 'Expired';
@@ -293,7 +309,7 @@ class _FeaturedRequestTile extends StatelessWidget {
 class _StatusBadge extends StatelessWidget {
   const _StatusBadge({required this.label, required this.color});
   final String label;
-  final Color color;
+  final Color  color;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -323,7 +339,8 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) => Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.workspace_premium_rounded,
-              size: 56, color: AppColors.darkTextHint.withValues(alpha: 0.3)),
+              size: 56,
+              color: AppColors.darkTextHint.withValues(alpha: 0.3)),
           const SizedBox(height: 12),
           Text(
             filter == 'pending'

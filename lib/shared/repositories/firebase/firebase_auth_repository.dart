@@ -304,16 +304,45 @@ class FirebaseAuthRepository implements IAuthRepository {
   }
 
   /// Fetch an existing Firestore user profile by UID.
+  /// If the document doesn't exist (e.g. admin created via Firebase Console),
+  /// auto-create it from Firebase Auth data with role='customer'.
+  /// The admin must then set role='admin' manually in Firestore Console.
   Future<UserModel> _fetchProfile(String uid) async {
     final docRef = FirebaseService.users.doc(uid)
         as DocumentReference<Map<String, dynamic>>;
     final doc = await docRef.get();
-    if (!doc.exists) {
-      throw const AppException(
-          'Account profile not found. Please contact support.');
+
+    if (doc.exists) {
+      _currentUser = UserModel.fromFirestore(doc);
+      return _currentUser!;
     }
-    _currentUser = UserModel.fromFirestore(doc);
-    return _currentUser!;
+
+    // No Firestore document — this happens when an account is created via
+    // Firebase Console (e.g. admin accounts). Auto-create from Auth data.
+    // Role defaults to 'customer'; set role='admin' manually in Firestore Console.
+    final fbUser = FirebaseService.auth.currentUser;
+    if (fbUser == null) {
+      throw const AppException('Session expired. Please log in again.');
+    }
+
+    final user = UserModel(
+      uid: uid,
+      name: fbUser.displayName ?? fbUser.email?.split('@').first ?? 'Admin',
+      email: fbUser.email ?? '',
+      phone: '',
+      city: '',
+      role: 'customer', // ← Set to 'admin' in Firestore Console after first login
+      status: 'active',
+      createdAt: DateTime.now(),
+    );
+
+    // Write the document — this will succeed because the user is writing their own doc
+    await docRef.set(user.toFirestore());
+    _currentUser = user;
+    // ignore: avoid_print
+    print('[_fetchProfile] Auto-created Firestore profile for $uid (role=customer). '
+        'Set role="admin" in Firestore Console to grant admin access.');
+    return user;
   }
 
   /// Generates a cryptographically secure random nonce string.

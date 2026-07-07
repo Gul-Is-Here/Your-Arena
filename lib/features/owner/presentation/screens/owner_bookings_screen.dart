@@ -4,7 +4,7 @@ import 'package:your_arena/core/routes/app_routes.dart';
 import 'package:your_arena/core/theme/app_colors.dart';
 import 'package:your_arena/core/utils/currency_formatter.dart';
 import 'package:your_arena/features/owner/presentation/controllers/owner_controller.dart';
-import 'package:your_arena/shared/mock/mock_data.dart';
+import 'package:your_arena/shared/models/booking_model.dart';
 
 class OwnerBookingsScreen extends StatelessWidget {
   const OwnerBookingsScreen({super.key});
@@ -47,15 +47,19 @@ class OwnerBookingsScreen extends StatelessWidget {
                 const PopupMenuItem(
                   value: 'all',
                   child: Text('All Arenas',
-                    style: TextStyle(fontFamily: 'Poppins',
-                        fontSize: 13, color: AppColors.darkTextPrimary)),
+                      style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 13,
+                          color: AppColors.darkTextPrimary)),
                 ),
                 ...arenas.map((a) => PopupMenuItem(
-                  value: a.id,
-                  child: Text(a.name,
-                    style: const TextStyle(fontFamily: 'Poppins',
-                        fontSize: 13, color: AppColors.darkTextPrimary)),
-                )),
+                      value: a.id,
+                      child: Text(a.name,
+                          style: const TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 13,
+                              color: AppColors.darkTextPrimary)),
+                    )),
               ],
             );
           }),
@@ -64,12 +68,9 @@ class OwnerBookingsScreen extends StatelessWidget {
       body: Column(
         children: [
           // ── Tab strip ─────────────────────────────────────────────────────
-          // GetX rule: ALL reactive reads must happen synchronously at the top
-          // of the Obx builder — NOT inside ListView.builder's itemBuilder
-          // closure, which runs lazily during layout (outside GetX's tracker).
           Obx(() {
-            final filterStatus = ctrl.bookingFilterStatus.value;   // tracked ✓
-            final pendingCt = ctrl.allOwnerBookings                // tracked ✓
+            final filterStatus = ctrl.bookingFilterStatus.value;
+            final pendingCt = ctrl.allOwnerBookings
                 .where((b) => b.status == 'payment_submitted')
                 .length;
             return SizedBox(
@@ -80,44 +81,57 @@ class OwnerBookingsScreen extends StatelessWidget {
                 itemCount: _tabs.length,
                 itemBuilder: (_, i) {
                   final (value, label) = _tabs[i];
-                  final selected = filterStatus == value;   // use captured local
+                  final selected  = filterStatus == value;
                   final isPending = value == 'payment_submitted';
                   return GestureDetector(
                     onTap: () => ctrl.bookingFilterStatus.value = value,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 14),
                       decoration: BoxDecoration(
                         color: selected
                             ? AppColors.accent.withValues(alpha: 0.15)
                             : AppColors.darkCard,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: selected ? AppColors.accent : AppColors.darkBorder,
+                          color: selected
+                              ? AppColors.accent
+                              : AppColors.darkBorder,
                         ),
                       ),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (isPending && pendingCt > 0) ...[   // use captured local
+                      child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                        if (isPending && pendingCt > 0) ...[
                           Container(
-                            width: 16, height: 16,
+                            width: 16,
+                            height: 16,
                             decoration: const BoxDecoration(
                               color: AppColors.warning,
                               shape: BoxShape.circle,
                             ),
-                            child: Center(child: Text(
-                              '$pendingCt',                    // use captured local
-                              style: const TextStyle(fontFamily: 'Poppins',
-                                  fontSize: 8, fontWeight: FontWeight.w700,
-                                  color: Colors.white),
-                            )),
+                            child: Center(
+                                child: Text('$pendingCt',
+                                    style: const TextStyle(
+                                        fontFamily: 'Poppins',
+                                        fontSize: 8,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white))),
                           ),
                           const SizedBox(width: 6),
                         ],
                         Text(label,
-                          style: TextStyle(fontFamily: 'Poppins', fontSize: 12,
-                              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                              color: selected ? AppColors.accent : AppColors.darkTextHint)),
+                            style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 12,
+                                fontWeight: selected
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: selected
+                                    ? AppColors.accent
+                                    : AppColors.darkTextHint)),
                       ]),
                     ),
                   );
@@ -131,16 +145,27 @@ class OwnerBookingsScreen extends StatelessWidget {
           // ── Booking list ──────────────────────────────────────────────────
           Expanded(
             child: Obx(() {
+              if (ctrl.isLoading.value) {
+                return const Center(
+                    child: CircularProgressIndicator(
+                        color: AppColors.primary));
+              }
               final list = ctrl.filteredBookings;
               if (list.isEmpty) {
                 return Center(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                     Icon(Icons.calendar_today_rounded,
-                        size: 56, color: AppColors.darkTextHint.withValues(alpha: 0.3)),
+                        size: 56,
+                        color:
+                            AppColors.darkTextHint.withValues(alpha: 0.3)),
                     const SizedBox(height: 12),
                     const Text('No bookings found',
-                      style: TextStyle(fontFamily: 'Poppins',
-                          fontSize: 14, color: AppColors.darkTextHint)),
+                        style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 14,
+                            color: AppColors.darkTextHint)),
                   ]),
                 );
               }
@@ -159,78 +184,106 @@ class OwnerBookingsScreen extends StatelessWidget {
 
 class _BookingCard extends StatelessWidget {
   const _BookingCard({required this.booking});
-  final MockBooking booking;
+  final BookingModel booking;
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-    onTap: () => Get.toNamed(AppRoutes.ownerBookingDetail, arguments: booking),
-    child: Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: booking.status == 'payment_submitted'
-            ? AppColors.warning.withValues(alpha: 0.05)
-            : AppColors.darkCard,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: booking.status == 'payment_submitted'
-              ? AppColors.warning.withValues(alpha: 0.4)
-              : AppColors.darkBorder,
-          width: booking.status == 'payment_submitted' ? 1 : 0.5,
-        ),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Text(booking.arena.name,
-              style: const TextStyle(fontFamily: 'Poppins',
-                  fontSize: 14, fontWeight: FontWeight.w600,
-                  color: AppColors.darkTextPrimary)),
+        onTap: () =>
+            Get.toNamed(AppRoutes.ownerBookingDetail, arguments: booking),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: booking.status == 'payment_submitted'
+                ? AppColors.warning.withValues(alpha: 0.05)
+                : AppColors.darkCard,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: booking.status == 'payment_submitted'
+                  ? AppColors.warning.withValues(alpha: 0.4)
+                  : AppColors.darkBorder,
+              width: booking.status == 'payment_submitted' ? 1 : 0.5,
+            ),
           ),
-          _StatusBadge(status: booking.status),
-        ]),
-        const SizedBox(height: 4),
-        Text(booking.courtNames,
-          style: const TextStyle(fontFamily: 'Poppins',
-              fontSize: 12, color: AppColors.darkTextSecondary)),
-        const SizedBox(height: 8),
-        Row(children: [
-          const Icon(Icons.calendar_today_rounded,
-              size: 13, color: AppColors.darkTextHint),
-          const SizedBox(width: 5),
-          Text(
-            '${booking.date.day}/${booking.date.month}/${booking.date.year}  '
-            '${booking.startTime.format(context)} – ${booking.endTime.format(context)}',
-            style: const TextStyle(fontFamily: 'Poppins',
-                fontSize: 11, color: AppColors.darkTextHint)),
-          const Spacer(),
-          Text(CurrencyFormatter.format(booking.totalPrice),
-            style: const TextStyle(fontFamily: 'Poppins',
-                fontSize: 14, fontWeight: FontWeight.w700,
-                color: AppColors.primary)),
-        ]),
-        if (booking.status == 'payment_submitted') ...[
-          const SizedBox(height: 10),
-          Row(children: [
-            const Icon(Icons.receipt_long_rounded,
-                size: 13, color: AppColors.warning),
-            const SizedBox(width: 5),
-            Text(
-              booking.transactionId != null
-                  ? 'Txn: ${booking.transactionId}'
-                  : 'Payment screenshot uploaded',
-              style: const TextStyle(fontFamily: 'Poppins',
-                  fontSize: 11, color: AppColors.warning,
-                  fontWeight: FontWeight.w500)),
-            const Spacer(),
-            const Text('Tap to review →',
-              style: TextStyle(fontFamily: 'Poppins',
-                  fontSize: 11, color: AppColors.warning)),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+            Row(children: [
+              Expanded(
+                  child: Text(booking.arenaName,
+                      style: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.darkTextPrimary))),
+              _StatusBadge(status: booking.status),
+            ]),
+            const SizedBox(height: 4),
+            Text(booking.courtNames,
+                style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12,
+                    color: AppColors.darkTextSecondary)),
+            // Customer name
+            const SizedBox(height: 2),
+            Row(children: [
+              const Icon(Icons.person_rounded,
+                  size: 12, color: AppColors.darkTextHint),
+              const SizedBox(width: 4),
+              Text(booking.customerName,
+                  style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 11,
+                      color: AppColors.darkTextHint)),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              const Icon(Icons.calendar_today_rounded,
+                  size: 13, color: AppColors.darkTextHint),
+              const SizedBox(width: 5),
+              Text(
+                '${booking.date.day}/${booking.date.month}/${booking.date.year}  '
+                '${booking.startTimeOfDay.hour}:00 – ${booking.endTimeOfDay.hour}:00',
+                style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 11,
+                    color: AppColors.darkTextHint),
+              ),
+              const Spacer(),
+              Text(CurrencyFormatter.format(booking.totalPrice),
+                  style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary)),
+            ]),
+            if (booking.status == 'payment_submitted') ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                const Icon(Icons.receipt_long_rounded,
+                    size: 13, color: AppColors.warning),
+                const SizedBox(width: 5),
+                Text(
+                  booking.transactionId != null
+                      ? 'Txn: ${booking.transactionId}'
+                      : 'Payment screenshot uploaded',
+                  style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 11,
+                      color: AppColors.warning,
+                      fontWeight: FontWeight.w500),
+                ),
+                const Spacer(),
+                const Text('Tap to review →',
+                    style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 11,
+                        color: AppColors.warning)),
+              ]),
+            ],
           ]),
-        ],
-      ]),
-    ),
-  );
+        ),
+      );
 }
 
 class _StatusBadge extends StatelessWidget {
@@ -248,19 +301,20 @@ class _StatusBadge extends StatelessWidget {
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Text(label,
-        style: TextStyle(fontFamily: 'Poppins', fontSize: 10,
-            fontWeight: FontWeight.w600, color: color)),
+          style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: color)),
     );
   }
 
-  (String, Color) _resolve(String s) {
-    switch (s) {
-      case 'confirmed':         return ('Confirmed',         AppColors.primary);
-      case 'payment_submitted': return ('Needs Approval',    AppColors.warning);
-      case 'completed':         return ('Completed',         const Color(0xFF10B981));
-      case 'cancelled':         return ('Cancelled',         AppColors.darkTextHint);
-      case 'rejected':          return ('Rejected',          AppColors.error);
-      default:                  return ('Pending Payment',   AppColors.darkTextHint);
-    }
-  }
+  (String, Color) _resolve(String s) => switch (s) {
+        'confirmed'         => ('Confirmed',      AppColors.primary),
+        'payment_submitted' => ('Needs Approval', AppColors.warning),
+        'completed'         => ('Completed',      const Color(0xFF10B981)),
+        'cancelled'         => ('Cancelled',      AppColors.darkTextHint),
+        'rejected'          => ('Rejected',       AppColors.error),
+        _                   => ('Pending',        AppColors.darkTextHint),
+      };
 }

@@ -6,6 +6,7 @@ import 'package:your_arena/core/utils/currency_formatter.dart';
 import 'package:your_arena/core/utils/sport_utils.dart';
 import 'package:your_arena/features/owner/presentation/controllers/owner_controller.dart';
 import 'package:your_arena/shared/models/arena_model.dart';
+import 'package:your_arena/shared/widgets/arena_image.dart';
 
 class OwnerArenasScreen extends StatelessWidget {
   const OwnerArenasScreen({super.key});
@@ -98,18 +99,16 @@ class _ArenaCard extends StatelessWidget {
         ),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // Hero placeholder
-        Container(
+        // Hero image
+        SizedBox(
           height: 100,
-          decoration: BoxDecoration(
-            color: AppColors.darkCardAlt,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          ),
           child: Stack(
             children: [
-              Center(child: Icon(sportIcon(arena.sport),
-                  size: 52,
-                  color: AppColors.accent.withValues(alpha: 0.2))),
+              ArenaImage(
+                arena: arena,
+                height: 100,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              ),
               // Status badge
               Positioned(
                 top: 10, right: 10,

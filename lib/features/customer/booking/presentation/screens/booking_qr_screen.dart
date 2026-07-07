@@ -4,7 +4,7 @@ import 'package:get/get.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:your_arena/core/theme/app_colors.dart';
 import 'package:your_arena/core/utils/currency_formatter.dart';
-import 'package:your_arena/shared/mock/mock_data.dart';
+import 'package:your_arena/shared/models/booking_model.dart';
 
 /// QR data format: "YA:B:{bookingId}"
 /// The owner's scanner decodes this to look up the booking.
@@ -13,7 +13,7 @@ class BookingQrScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final booking = Get.arguments as MockBooking;
+    final booking = Get.arguments as BookingModel;
     final qrData  = 'YA:B:${booking.id}';
 
     return Scaffold(
@@ -40,7 +40,7 @@ class BookingQrScreen extends StatelessWidget {
               Clipboard.setData(ClipboardData(text: booking.id));
               Get.snackbar(
                 'Copied',
-                'Booking ID ${booking.id} copied to clipboard',
+                'Booking ID copied to clipboard',
                 backgroundColor: AppColors.darkCard,
                 colorText: AppColors.darkTextPrimary,
                 snackPosition: SnackPosition.BOTTOM,
@@ -51,9 +51,12 @@ class BookingQrScreen extends StatelessWidget {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          // ── Header instruction ─────────────────────────────────────────
+        padding:
+            const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+          // ── Header instruction ───────────────────────────────────────
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -62,11 +65,11 @@ class BookingQrScreen extends StatelessWidget {
               border: Border.all(
                   color: AppColors.primary.withValues(alpha: 0.3)),
             ),
-            child: Row(children: [
-              const Icon(Icons.info_outline_rounded,
+            child: const Row(children: [
+              Icon(Icons.info_outline_rounded,
                   color: AppColors.primary, size: 18),
-              const SizedBox(width: 10),
-              const Expanded(
+              SizedBox(width: 10),
+              Expanded(
                 child: Text(
                   'Show this QR code to the arena staff at the entrance to check in.',
                   style: TextStyle(
@@ -81,7 +84,7 @@ class BookingQrScreen extends StatelessWidget {
 
           const SizedBox(height: 28),
 
-          // ── QR code card ───────────────────────────────────────────────
+          // ── QR code card ─────────────────────────────────────────────
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
@@ -111,10 +114,10 @@ class BookingQrScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              // YourArena logo text under QR
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Container(
-                  width: 22, height: 22,
+                  width: 22,
+                  height: 22,
                   decoration: BoxDecoration(
                     gradient: AppColors.accentGradient,
                     borderRadius: BorderRadius.circular(6),
@@ -141,9 +144,10 @@ class BookingQrScreen extends StatelessWidget {
 
           const SizedBox(height: 20),
 
-          // ── Booking ID chip ────────────────────────────────────────────
+          // ── Booking ID chip ──────────────────────────────────────────
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: AppColors.darkCard,
               borderRadius: BorderRadius.circular(20),
@@ -167,7 +171,7 @@ class BookingQrScreen extends StatelessWidget {
 
           const SizedBox(height: 28),
 
-          // ── Booking summary card ───────────────────────────────────────
+          // ── Booking summary card ─────────────────────────────────────
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(18),
@@ -180,7 +184,7 @@ class BookingQrScreen extends StatelessWidget {
               _SummaryRow(
                 icon: Icons.stadium_rounded,
                 label: 'Arena',
-                value: booking.arena.name,
+                value: booking.arenaName,
                 color: AppColors.accent,
               ),
               const _Divider(),
@@ -201,8 +205,7 @@ class BookingQrScreen extends StatelessWidget {
               _SummaryRow(
                 icon: Icons.schedule_rounded,
                 label: 'Time',
-                value:
-                    '${_fmtTime(booking.startTime)} – ${_fmtTime(booking.endTime)}',
+                value: '${_fmtTime(booking.startTimeOfDay)} – ${_fmtTime(booking.endTimeOfDay)}',
                 color: AppColors.darkTextSecondary,
               ),
               const _Divider(),
@@ -227,7 +230,7 @@ class BookingQrScreen extends StatelessWidget {
 
           const SizedBox(height: 20),
 
-          // ── Check-in status ────────────────────────────────────────────
+          // ── Check-in status ──────────────────────────────────────────
           if (booking.isCheckedIn)
             Container(
               width: double.infinity,
@@ -270,7 +273,7 @@ class BookingQrScreen extends StatelessWidget {
   }
 
   String _fmtTime(TimeOfDay t) {
-    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final h      = t.hour % 12 == 0 ? 12 : t.hour % 12;
     final suffix = t.hour < 12 ? 'AM' : 'PM';
     return '$h:${t.minute.toString().padLeft(2, '0')} $suffix';
   }
@@ -292,28 +295,28 @@ class _SummaryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 10),
-    child: Row(children: [
-      Icon(icon, size: 16, color: color.withValues(alpha: 0.8)),
-      const SizedBox(width: 10),
-      Text(label,
-          style: const TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 12,
-              color: AppColors.darkTextHint)),
-      const Spacer(),
-      Flexible(
-        child: Text(value,
-            textAlign: TextAlign.right,
-            style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 13,
-                fontWeight:
-                    bold ? FontWeight.w700 : FontWeight.w500,
-                color: bold ? color : AppColors.darkTextPrimary)),
-      ),
-    ]),
-  );
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(children: [
+          Icon(icon, size: 16, color: color.withValues(alpha: 0.8)),
+          const SizedBox(width: 10),
+          Text(label,
+              style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12,
+                  color: AppColors.darkTextHint)),
+          const Spacer(),
+          Flexible(
+            child: Text(value,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 13,
+                    fontWeight:
+                        bold ? FontWeight.w700 : FontWeight.w500,
+                    color: bold ? color : AppColors.darkTextPrimary)),
+          ),
+        ]),
+      );
 }
 
 class _Divider extends StatelessWidget {

@@ -8,6 +8,7 @@ import 'package:your_arena/features/customer/home/presentation/controllers/home_
 import 'package:your_arena/core/utils/sport_utils.dart';
 import 'package:your_arena/shared/models/arena_model.dart';
 import 'package:your_arena/shared/widgets/app_rating_bar.dart';
+import 'package:your_arena/shared/widgets/arena_image.dart';
 
 class CustomerHomeScreen extends StatelessWidget {
   const CustomerHomeScreen({super.key});
@@ -17,29 +18,59 @@ class CustomerHomeScreen extends StatelessWidget {
     final ctrl = Get.find<HomeController>();
     return Scaffold(
       backgroundColor: AppColors.darkBg,
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(child: _HomeHeader(ctrl: ctrl)),
-          SliverToBoxAdapter(child: _SportCategories(ctrl: ctrl)),
-          SliverToBoxAdapter(child: _FeaturedSection(ctrl: ctrl)),
-          SliverToBoxAdapter(child: _NearbyHeader(ctrl: ctrl)),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-            sliver: Obx(() {
-              final list = ctrl.nearbyArenas;
-              return SliverGrid(
-                delegate: SliverChildBuilderDelegate(
-                  (_, i) => _ArenaGridCard(arena: list[i], ctrl: ctrl),
-                  childCount: list.length,
-                ),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2, crossAxisSpacing: 12,
-                  mainAxisSpacing: 12, childAspectRatio: 0.75,
-                ),
-              );
-            }),
-          ),
-        ],
+      body: RefreshIndicator(
+        color: AppColors.primary,
+        backgroundColor: AppColors.darkCard,
+        onRefresh: ctrl.refresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(child: _HomeHeader(ctrl: ctrl)),
+            SliverToBoxAdapter(child: _SportCategories(ctrl: ctrl)),
+            SliverToBoxAdapter(child: _FeaturedSection(ctrl: ctrl)),
+            SliverToBoxAdapter(child: _NearbyHeader(ctrl: ctrl)),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+              sliver: Obx(() {
+                if (ctrl.isLoading.value) {
+                  return const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 40),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                            color: AppColors.primary),
+                      ),
+                    ),
+                  );
+                }
+                final list = ctrl.nearbyArenas;
+                if (list.isEmpty) {
+                  return const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 40),
+                      child: Center(
+                        child: Text('No arenas available',
+                            style: TextStyle(fontFamily: 'Poppins',
+                                fontSize: 14,
+                                color: AppColors.darkTextHint)),
+                      ),
+                    ),
+                  );
+                }
+                return SliverGrid(
+                  delegate: SliverChildBuilderDelegate(
+                    (_, i) => _ArenaGridCard(arena: list[i], ctrl: ctrl),
+                    childCount: list.length,
+                  ),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2, crossAxisSpacing: 12,
+                    mainAxisSpacing: 12, childAspectRatio: 0.75,
+                  ),
+                );
+              }),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -434,9 +465,15 @@ class _FeaturedCard extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          // Sport icon placeholder
-          Center(child: Icon(sportIcon(arena.sport),
-              size: 72, color: AppColors.primary.withValues(alpha: 0.15))),
+          // Cover image (with sport-icon fallback)
+          ArenaImage(
+            arena: arena,
+            height: 200,
+            width: 260,
+            borderRadius: BorderRadius.circular(16),
+            iconSize: 72,
+            iconOpacity: 0.15,
+          ),
           // Gradient overlay
           Container(
             decoration: BoxDecoration(
@@ -605,14 +642,14 @@ class _ArenaGridCard extends StatelessWidget {
             flex: 5,
             child: Stack(
               children: [
-                Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: AppColors.darkCardAlt,
+                Positioned.fill(
+                  child: ArenaImage(
+                    arena: arena,
+                    height: double.infinity,
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                    iconSize: 48,
+                    iconOpacity: 0.3,
                   ),
-                  child: Center(child: Icon(sportIcon(arena.sport),
-                      size: 48, color: AppColors.primary.withValues(alpha: 0.3))),
                 ),
                 // Distance badge
                 Obx(() {

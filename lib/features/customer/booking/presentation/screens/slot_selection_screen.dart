@@ -180,7 +180,8 @@ class SlotSelectionScreen extends StatelessWidget {
                           color: AppColors.primary, label: 'Available'),
                       const SizedBox(width: 10),
                       _LegendDot(
-                          color: AppColors.darkBorder, label: 'Booked'),
+                          color: AppColors.darkBorder.withValues(alpha: 0.35),
+                          label: 'Booked'),
                     ]),
 
                     // Multi-court availability note
@@ -203,20 +204,44 @@ class SlotSelectionScreen extends StatelessWidget {
                     const SizedBox(height: 10),
 
                     // ── Slot grid ───────────────────────────────────────────
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 4,
-                        crossAxisSpacing: 8,
-                        mainAxisSpacing: 8,
-                        childAspectRatio: 1.8,
-                      ),
-                      itemCount: slots.length,
-                      itemBuilder: (_, i) {
-                        final slot = slots[i];
-                        return Obx(() {
+                    Obx(() {
+                      if (ctrl.isLoadingSlots.value) {
+                        return Container(
+                          height: 120,
+                          alignment: Alignment.center,
+                          child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                            const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary),
+                            ),
+                            const SizedBox(height: 10),
+                            const Text('Checking availability…',
+                                style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontSize: 12,
+                                    color: AppColors.darkTextHint)),
+                          ]),
+                        );
+                      }
+
+                      return GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 4,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1.8,
+                        ),
+                        itemCount: slots.length,
+                        itemBuilder: (_, i) {
+                          final slot = slots[i];
                           final unavailable = ctrl.isSlotUnavailable(slot);
                           final selected   = ctrl.isSlotSelected(slot);
                           return GestureDetector(
@@ -227,41 +252,57 @@ class SlotSelectionScreen extends StatelessWidget {
                               duration: const Duration(milliseconds: 200),
                               decoration: BoxDecoration(
                                 color: unavailable
-                                    ? AppColors.darkCardAlt
+                                    ? AppColors.darkBorder
+                                        .withValues(alpha: 0.35)
                                     : selected
                                         ? AppColors.primary
                                         : AppColors.darkCard,
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: selected
-                                      ? AppColors.primary
-                                      : AppColors.darkBorder,
+                                  color: unavailable
+                                      ? AppColors.darkBorder
+                                      : selected
+                                          ? AppColors.primary
+                                          : AppColors.darkBorder,
+                                  width: selected ? 1.5 : 0.5,
                                 ),
                               ),
-                              child: Center(
-                                child: Text(
-                                  _formatSlot(slot),
-                                  style: TextStyle(
-                                    fontFamily: 'Poppins', fontSize: 11,
-                                    fontWeight: selected
-                                        ? FontWeight.w600
-                                        : FontWeight.w400,
-                                    color: unavailable
-                                        ? AppColors.darkTextHint
-                                        : selected
-                                            ? AppColors.darkBg
-                                            : AppColors.darkTextSecondary,
-                                    decoration: unavailable
-                                        ? TextDecoration.lineThrough
-                                        : null,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Text(
+                                    _formatSlot(slot),
+                                    style: TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontSize: 11,
+                                      fontWeight: selected
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                      color: unavailable
+                                          ? AppColors.darkTextHint
+                                              .withValues(alpha: 0.5)
+                                          : selected
+                                              ? AppColors.darkBg
+                                              : AppColors.darkTextSecondary,
+                                      decoration: unavailable
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                      decorationColor: AppColors.darkTextHint,
+                                    ),
                                   ),
-                                ),
+                                  // Diagonal cross for booked slots
+                                  if (unavailable)
+                                    Positioned.fill(
+                                      child: CustomPaint(
+                                          painter: _CrossPainter()),
+                                    ),
+                                ],
                               ),
                             ),
                           );
-                        });
-                      },
-                    ),
+                        },
+                      );
+                    }),
                   ],
                 ),
               ),
@@ -362,4 +403,19 @@ class _LegendDot extends StatelessWidget {
       style: const TextStyle(fontFamily: 'Poppins',
           fontSize: 10, color: AppColors.darkTextHint)),
   ]);
+}
+
+/// Draws a subtle diagonal line across a slot to mark it as booked.
+class _CrossPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.darkTextHint.withValues(alpha: 0.2)
+      ..strokeWidth = 1.0;
+    canvas.drawLine(
+        Offset(0, size.height), Offset(size.width, 0), paint);
+  }
+
+  @override
+  bool shouldRepaint(_CrossPainter old) => false;
 }

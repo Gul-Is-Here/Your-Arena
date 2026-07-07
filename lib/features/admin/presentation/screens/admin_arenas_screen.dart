@@ -5,6 +5,7 @@ import 'package:your_arena/core/utils/sport_utils.dart';
 import 'package:your_arena/features/admin/presentation/controllers/admin_controller.dart';
 import 'package:your_arena/features/admin/presentation/screens/admin_main_screen.dart';
 import 'package:your_arena/shared/models/arena_model.dart';
+import 'package:your_arena/shared/widgets/arena_image.dart';
 
 class AdminArenasScreen extends StatelessWidget {
   const AdminArenasScreen({super.key});
@@ -149,15 +150,16 @@ class _ArenaTile extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(14),
             child: Row(children: [
-              // Sport icon avatar
-              Container(
-                width: 46, height: 46,
-                decoration: BoxDecoration(
-                  color: kAdminAccent.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
+              // Thumbnail (falls back to sport icon)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: ArenaImage(
+                  arena: arena,
+                  height: 46,
+                  width: 46,
+                  iconSize: 22,
+                  iconOpacity: 0.4,
                 ),
-                child: Icon(sportIcon(arena.sport),
-                    color: kAdminAccentLight, size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(child: Column(

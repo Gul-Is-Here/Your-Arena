@@ -47,11 +47,13 @@ class HomeController extends GetxController {
       // Already filtered & sorted by distance
       return filteredArenas.take(20).toList();
     }
-    // Fallback: arenas in selected city
-    return allArenas
-        .where((a) => a.city == selectedCity.value)
-        .take(6)
-        .toList();
+    // Filter by selected city (case-insensitive)
+    final cityFiltered = allArenas.where((a) =>
+        a.city.toLowerCase() == selectedCity.value.toLowerCase()).toList();
+
+    // If the selected city has arenas, show up to 6; otherwise fall back to
+    // all active arenas so approved arenas are always visible.
+    return (cityFiltered.isNotEmpty ? cityFiltered : allArenas).take(6).toList();
   }
 
   List<ArenaModel> get favoriteArenas =>
@@ -157,7 +159,9 @@ class HomeController extends GetxController {
         return d <= nearMeRadius.value;
       }).toList();
     } else if (selectedCity.value != 'All') {
-      list = list.where((a) => a.city == selectedCity.value).toList();
+      // Case-insensitive city match
+      list = list.where((a) =>
+          a.city.toLowerCase() == selectedCity.value.toLowerCase()).toList();
     }
     return list;
   }
@@ -222,6 +226,8 @@ class HomeController extends GetxController {
     filterMinPrice.value = min;
     filterMaxPrice.value = max;
   }
+
+  Future<void> refresh() => _loadData();
 
   void resetFilters() {
     selectedSport.value = 'All';

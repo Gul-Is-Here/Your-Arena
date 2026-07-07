@@ -1,25 +1,31 @@
 import 'package:get/get.dart';
 import 'package:your_arena/core/routes/app_routes.dart';
 import 'package:your_arena/features/auth/presentation/controllers/auth_controller.dart';
-import 'package:your_arena/shared/mock/mock_data.dart'; // users, bookings, featured still mock
+import 'package:your_arena/shared/mock/mock_data.dart'; // bookings still mock
 import 'package:your_arena/shared/models/arena_model.dart';
+import 'package:your_arena/shared/models/featured_request_model.dart';
+import 'package:your_arena/shared/models/user_model.dart';
 import 'package:your_arena/shared/repositories/interfaces/i_arena_repository.dart';
+import 'package:your_arena/shared/repositories/interfaces/i_featured_repository.dart';
+import 'package:your_arena/shared/repositories/interfaces/i_user_repository.dart';
 import 'package:your_arena/shared/widgets/app_snackbar.dart';
 
 class AdminController extends GetxController {
   // ── Repository ────────────────────────────────────────────────────────────
-  late final IArenaRepository _arenaRepo;
+  late final IArenaRepository    _arenaRepo;
+  late final IUserRepository     _userRepo;
+  late final IFeaturedRepository _featuredRepo;
 
   // ── UI state ──────────────────────────────────────────────────────────────
   final selectedTabIndex = 0.obs;
   final isLoading        = false.obs;
 
-  // ── Data — arenas from Firestore; rest still mock ─────────────────────────
+  // ── Data — arenas + users + featured from Firestore; bookings still mock ──
   final arenas           = <ArenaModel>[].obs;
-  final owners           = <MockOwner>[].obs;
-  final customers        = <MockCustomer>[].obs;
+  final owners           = <UserModel>[].obs;
+  final customers        = <UserModel>[].obs;
   final bookings         = <MockBooking>[].obs;
-  final featuredRequests = <MockFeaturedRequest>[].obs;
+  final featuredRequests = <FeaturedRequestModel>[].obs;
 
   // ── Filters ──────────────────────────────────────────────────────────────
   final arenaStatusFilter    = 'all'.obs;
@@ -38,29 +44,36 @@ class AdminController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _arenaRepo = Get.find<IArenaRepository>();
+    _arenaRepo    = Get.find<IArenaRepository>();
+    _userRepo     = Get.find<IUserRepository>();
+    _featuredRepo = Get.find<IFeaturedRepository>();
     _load();
   }
 
   Future<void> _load() async {
     isLoading.value = true;
     try {
-      // Arenas — real Firestore data
-      final all = await _arenaRepo.getArenas();
-      arenas.assignAll(all);
+      // Run all fetches in parallel
+      final results = await Future.wait([
+        _arenaRepo.getArenas(),
+        _userRepo.getOwners(),
+        _userRepo.getCustomers(),
+        _featuredRepo.getAllRequests(),
+      ]);
+      arenas.assignAll(results[0] as List<ArenaModel>);
+      owners.assignAll(results[1] as List<UserModel>);
+      customers.assignAll(results[2] as List<UserModel>);
+      featuredRequests.assignAll(results[3] as List<FeaturedRequestModel>);
     } catch (e, st) {
       // ignore: avoid_print
       print('[AdminController._load] ERROR: $e\n$st');
-      AppSnackbar.error('Failed to load arenas');
+      AppSnackbar.error('Failed to load data');
     } finally {
       isLoading.value = false;
     }
 
     // Still-mock data
-    owners.assignAll(mockOwners);
-    customers.assignAll(mockCustomers);
     bookings.assignAll(mockBookings);
-    featuredRequests.assignAll(mockFeaturedRequests);
   }
 
   // ── Computed ──────────────────────────────────────────────────────────────
@@ -79,7 +92,7 @@ class AdminController extends GetxController {
     return list;
   }
 
-  List<MockOwner> get filteredOwners {
+  List<UserModel> get filteredOwners {
     final q = searchQuery.value.toLowerCase();
     if (q.isEmpty) return owners.toList();
     return owners.where((o) =>
@@ -87,7 +100,7 @@ class AdminController extends GetxController {
         o.city.toLowerCase().contains(q)).toList();
   }
 
-  List<MockCustomer> get filteredCustomers {
+  List<UserModel> get filteredCustomers {
     final q = searchQuery.value.toLowerCase();
     if (q.isEmpty) return customers.toList();
     return customers.where((c) =>
@@ -109,7 +122,7 @@ class AdminController extends GetxController {
   int get pendingFeaturedCount =>
       featuredRequests.where((r) => r.status == 'payment_submitted').length;
 
-  List<MockFeaturedRequest> get filteredFeaturedRequests {
+  List<FeaturedRequestModel> get filteredFeaturedRequests {
     var list = featuredRequests.toList();
     if (featuredStatusFilter.value == 'pending') {
       list = list.where((r) => r.status == 'payment_submitted').toList();
@@ -197,100 +210,126 @@ class AdminController extends GetxController {
     arenas.refresh();
   }
 
-  // ── Owner actions (still mock) ────────────────────────────────────────────
+  // ── Owner actions — write to Firestore + optimistic update ──────────────
 
-  void suspendOwner(String ownerId) {
-    _setOwnerStatus(ownerId, 'suspended');
-    AppSnackbar.warning('Owner account suspended');
-    Get.back();
+  Future<void> suspendOwner(String ownerId) async {
+    try {
+      await _userRepo.updateStatus(ownerId, 'suspended');
+      _updateOwnerLocal(ownerId, 'suspended');
+      AppSnackbar.warning('Owner account suspended');
+      Get.back();
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('[suspendOwner] ERROR: $e\n$st');
+      AppSnackbar.error('Failed to suspend owner: ${e.toString()}');
+    }
   }
 
-  void reactivateOwner(String ownerId) {
-    _setOwnerStatus(ownerId, 'active');
-    AppSnackbar.success('Owner account reactivated');
-    Get.back();
+  Future<void> reactivateOwner(String ownerId) async {
+    try {
+      await _userRepo.updateStatus(ownerId, 'active');
+      _updateOwnerLocal(ownerId, 'active');
+      AppSnackbar.success('Owner account reactivated');
+      Get.back();
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('[reactivateOwner] ERROR: $e\n$st');
+      AppSnackbar.error('Failed to reactivate owner: ${e.toString()}');
+    }
   }
 
-  void _setOwnerStatus(String ownerId, String status) {
-    final idx = owners.indexWhere((o) => o.id == ownerId);
+  void _updateOwnerLocal(String uid, String status) {
+    final idx = owners.indexWhere((o) => o.uid == uid);
     if (idx == -1) return;
-    final o = owners[idx];
-    owners[idx] = MockOwner(
-      id: o.id, name: o.name, email: o.email, phone: o.phone,
-      city: o.city, initials: o.initials, joinedAt: o.joinedAt,
-      status: status,
-    );
+    owners[idx] = owners[idx].copyWith(status: status);
     owners.refresh();
   }
 
-  // ── Customer actions (still mock) ─────────────────────────────────────────
+  // ── Customer actions — write to Firestore + optimistic update ────────────
 
-  void suspendCustomer(String customerId) {
-    _setCustomerStatus(customerId, 'suspended');
-    AppSnackbar.warning('Customer account suspended');
+  Future<void> suspendCustomer(String customerId) async {
+    try {
+      await _userRepo.updateStatus(customerId, 'suspended');
+      _updateCustomerLocal(customerId, 'suspended');
+      AppSnackbar.warning('Customer account suspended');
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('[suspendCustomer] ERROR: $e\n$st');
+      AppSnackbar.error('Failed to suspend customer: ${e.toString()}');
+    }
   }
 
-  void reactivateCustomer(String customerId) {
-    _setCustomerStatus(customerId, 'active');
-    AppSnackbar.success('Customer account reactivated');
+  Future<void> reactivateCustomer(String customerId) async {
+    try {
+      await _userRepo.updateStatus(customerId, 'active');
+      _updateCustomerLocal(customerId, 'active');
+      AppSnackbar.success('Customer account reactivated');
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('[reactivateCustomer] ERROR: $e\n$st');
+      AppSnackbar.error('Failed to reactivate customer: ${e.toString()}');
+    }
   }
 
-  void _setCustomerStatus(String customerId, String status) {
-    final idx = customers.indexWhere((c) => c.id == customerId);
+  void _updateCustomerLocal(String uid, String status) {
+    final idx = customers.indexWhere((c) => c.uid == uid);
     if (idx == -1) return;
-    final c = customers[idx];
-    customers[idx] = MockCustomer(
-      id: c.id, name: c.name, initials: c.initials,
-      phone: c.phone, city: c.city,
-      totalBookings: c.totalBookings, joinedAt: c.joinedAt,
-      status: status,
-    );
+    customers[idx] = customers[idx].copyWith(status: status);
     customers.refresh();
   }
 
-  // ── Featured request actions (still mock) ─────────────────────────────────
+  // ── Featured request actions — Firestore ─────────────────────────────────
 
-  void approveFeaturedRequest(String requestId) {
+  Future<void> approveFeaturedRequest(String requestId) async {
     final idx = featuredRequests.indexWhere((r) => r.id == requestId);
     if (idx == -1) return;
     final r = featuredRequests[idx];
-    final now = DateTime.now();
+    final now     = DateTime.now();
     final endDate = now.add(Duration(days: r.durationDays));
-    mockFeaturedArenas[r.arenaId] = endDate;
-    final updated = MockFeaturedRequest(
-      id: r.id, arenaId: r.arenaId, ownerId: r.ownerId,
-      durationDays: r.durationDays, amount: r.amount,
-      status: 'active', requestedAt: r.requestedAt,
-      startDate: now, endDate: endDate,
-    );
-    final gIdx = mockFeaturedRequests.indexWhere((x) => x.id == requestId);
-    if (gIdx != -1) mockFeaturedRequests[gIdx] = updated;
-    featuredRequests[idx] = updated;
-    featuredRequests.refresh();
-    AppSnackbar.success('${r.durationDays}d featured approved!');
-    Get.back();
+    try {
+      // 1. Mark request active in Firestore
+      await _featuredRepo.approveRequest(requestId,
+          startDate: now, endDate: endDate);
+      // 2. Set featuredUntil on the arena document
+      await _arenaRepo.updateFeatured(r.arenaId, endDate);
+      // 3. Optimistic local updates
+      featuredRequests[idx] = r.copyWith(
+          status: 'active', startDate: now, endDate: endDate);
+      featuredRequests.refresh();
+      // Also update local arena
+      final aIdx = arenas.indexWhere((a) => a.id == r.arenaId);
+      if (aIdx != -1) {
+        arenas[aIdx] = arenas[aIdx].copyWith(featuredUntil: endDate);
+        arenas.refresh();
+      }
+      AppSnackbar.success('${r.durationDays}d featured approved!');
+      Get.back();
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('[approveFeaturedRequest] ERROR: $e\n$st');
+      AppSnackbar.error('Approval failed: ${e.toString()}');
+    }
   }
 
-  void rejectFeaturedRequest(String requestId, String reason) {
+  Future<void> rejectFeaturedRequest(String requestId, String reason) async {
     if (reason.trim().isEmpty) {
       AppSnackbar.warning('Please provide a rejection reason');
       return;
     }
     final idx = featuredRequests.indexWhere((r) => r.id == requestId);
     if (idx == -1) return;
-    final r = featuredRequests[idx];
-    final updated = MockFeaturedRequest(
-      id: r.id, arenaId: r.arenaId, ownerId: r.ownerId,
-      durationDays: r.durationDays, amount: r.amount,
-      status: 'rejected', requestedAt: r.requestedAt,
-      rejectionReason: reason.trim(),
-    );
-    final gIdx = mockFeaturedRequests.indexWhere((x) => x.id == requestId);
-    if (gIdx != -1) mockFeaturedRequests[gIdx] = updated;
-    featuredRequests[idx] = updated;
-    featuredRequests.refresh();
-    AppSnackbar.info('Featured request rejected');
-    Get.back();
+    try {
+      await _featuredRepo.rejectRequest(requestId, reason.trim());
+      featuredRequests[idx] = featuredRequests[idx].copyWith(
+          status: 'rejected', rejectionReason: reason.trim());
+      featuredRequests.refresh();
+      AppSnackbar.info('Featured request rejected');
+      Get.back();
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('[rejectFeaturedRequest] ERROR: $e\n$st');
+      AppSnackbar.error('Rejection failed: ${e.toString()}');
+    }
   }
 
   // ── Settings ──────────────────────────────────────────────────────────────
@@ -305,13 +344,13 @@ class AdminController extends GetxController {
   void goToArenaDetail(ArenaModel arena) =>
       Get.toNamed(AppRoutes.adminArenaDetail, arguments: arena);
 
-  void goToOwnerDetail(MockOwner owner) =>
+  void goToOwnerDetail(UserModel owner) =>
       Get.toNamed(AppRoutes.adminOwnerDetail, arguments: owner);
 
   void goToFeaturedRequests() =>
       Get.toNamed(AppRoutes.adminFeaturedRequests);
 
-  void goToFeaturedDetail(MockFeaturedRequest request) =>
+  void goToFeaturedDetail(FeaturedRequestModel request) =>
       Get.toNamed(AppRoutes.adminFeaturedDetail, arguments: request);
 
   Future<void> logout() => Get.find<AuthController>().logout();

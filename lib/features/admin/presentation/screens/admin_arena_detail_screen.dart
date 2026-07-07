@@ -5,6 +5,7 @@ import 'package:your_arena/core/utils/sport_utils.dart';
 import 'package:your_arena/features/admin/presentation/controllers/admin_controller.dart';
 import 'package:your_arena/features/admin/presentation/screens/admin_main_screen.dart';
 import 'package:your_arena/shared/models/arena_model.dart';
+import 'package:your_arena/shared/widgets/arena_image.dart';
 
 class AdminArenaDetailScreen extends StatelessWidget {
   const AdminArenaDetailScreen({super.key});
@@ -41,47 +42,62 @@ class AdminArenaDetailScreen extends StatelessWidget {
               onPressed: Get.back,
             ),
             flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: switch (arena.status) {
-                      'pending'   => [AppColors.warning.withValues(alpha: 0.7),
-                                      AppColors.warning.withValues(alpha: 0.35)],
-                      'suspended' => [AppColors.error.withValues(alpha: 0.7),
-                                      AppColors.error.withValues(alpha: 0.35)],
-                      _           => [kAdminAccent.withValues(alpha: 0.75),
-                                      kAdminAccentLight.withValues(alpha: 0.4)],
-                    },
+              background: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Cover image (full-bleed behind gradient overlay)
+                  ArenaImage(
+                    arena: arena,
+                    height: 180,
+                    borderRadius: BorderRadius.zero,
+                    iconSize: 60,
+                    iconOpacity: 0.15,
                   ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const SizedBox(height: 36),
-                    Container(
-                      width: 68, height: 68,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(20),
+                  // Colour gradient overlay
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: switch (arena.status) {
+                          'pending'   => [AppColors.warning.withValues(alpha: 0.55),
+                                          AppColors.warning.withValues(alpha: 0.25)],
+                          'suspended' => [AppColors.error.withValues(alpha: 0.55),
+                                          AppColors.error.withValues(alpha: 0.25)],
+                          _           => [kAdminAccent.withValues(alpha: 0.6),
+                                          kAdminAccentLight.withValues(alpha: 0.3)],
+                        },
                       ),
-                      child: Icon(sportIcon(arena.sport),
-                          color: Colors.white, size: 32),
                     ),
-                    const SizedBox(height: 10),
-                    Text(arena.name,
-                        style: const TextStyle(fontFamily: 'Poppins',
-                            fontSize: 18, fontWeight: FontWeight.w700,
-                            color: Colors.white)),
-                    Text('${arena.area}, ${arena.city}',
-                        style: TextStyle(fontFamily: 'Poppins',
-                            fontSize: 12,
-                            color: Colors.white.withValues(alpha: 0.8))),
-                    const SizedBox(height: 6),
-                    _StatusBadge(arena.status),
-                  ],
-                ),
+                  ),
+                  // Title info centred over the image
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(height: 36),
+                      Container(
+                        width: 68, height: 68,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Icon(sportIcon(arena.sport),
+                            color: Colors.white, size: 32),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(arena.name,
+                          style: const TextStyle(fontFamily: 'Poppins',
+                              fontSize: 18, fontWeight: FontWeight.w700,
+                              color: Colors.white)),
+                      Text('${arena.area}, ${arena.city}',
+                          style: TextStyle(fontFamily: 'Poppins',
+                              fontSize: 12,
+                              color: Colors.white.withValues(alpha: 0.8))),
+                      const SizedBox(height: 6),
+                      _StatusBadge(arena.status),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),

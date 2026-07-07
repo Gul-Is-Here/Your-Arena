@@ -62,6 +62,10 @@ class BookingModel {
     required this.totalPrice,
     required this.status,
     required this.createdAt,
+    this.arenaArea = '',
+    this.arenaCity = '',
+    this.ownerPhone = '',
+    this.jazzcashNumber = '',
     this.discountPercent = 0,
     this.transactionId,
     this.ownerNote,
@@ -75,6 +79,14 @@ class BookingModel {
   final String arenaId;
   final String arenaName;
   final String ownerId;
+
+  // ── Arena (extra denormalised fields for detail screens) ─────────────────
+  final String arenaArea;
+  final String arenaCity;
+
+  // ── Owner contact (denormalised for QR + detail screens) ─────────────────
+  final String ownerPhone;
+  final String jazzcashNumber;
 
   // ── Customer ──────────────────────────────────────────────────────────────
   final String customerId;
@@ -153,7 +165,11 @@ class BookingModel {
       id:                   doc.id,
       arenaId:              d['arenaId']              as String? ?? '',
       arenaName:            d['arenaName']            as String? ?? '',
+      arenaArea:            d['arenaArea']            as String? ?? '',
+      arenaCity:            d['arenaCity']            as String? ?? '',
       ownerId:              d['ownerId']              as String? ?? '',
+      ownerPhone:           d['ownerPhone']           as String? ?? '',
+      jazzcashNumber:       d['jazzcashNumber']       as String? ?? '',
       customerId:           d['customerId']           as String? ?? '',
       customerName:         d['customerName']         as String? ?? '',
       customerPhone:        d['customerPhone']        as String? ?? '',
@@ -177,7 +193,11 @@ class BookingModel {
   Map<String, dynamic> toFirestore() => {
         'arenaId':             arenaId,
         'arenaName':           arenaName,
+        'arenaArea':           arenaArea,
+        'arenaCity':           arenaCity,
         'ownerId':             ownerId,
+        'ownerPhone':          ownerPhone,
+        'jazzcashNumber':      jazzcashNumber,
         'customerId':          customerId,
         'customerName':        customerName,
         'customerPhone':       customerPhone,
@@ -198,9 +218,14 @@ class BookingModel {
   // ── copyWith ──────────────────────────────────────────────────────────────
 
   BookingModel copyWith({
+    String? id,
     String? arenaId,
     String? arenaName,
+    String? arenaArea,
+    String? arenaCity,
     String? ownerId,
+    String? ownerPhone,
+    String? jazzcashNumber,
     String? customerId,
     String? customerName,
     String? customerPhone,
@@ -218,10 +243,14 @@ class BookingModel {
     DateTime? createdAt,
   }) =>
       BookingModel(
-        id:                   id,
+        id:                   id                   ?? this.id,
         arenaId:              arenaId              ?? this.arenaId,
         arenaName:            arenaName            ?? this.arenaName,
+        arenaArea:            arenaArea            ?? this.arenaArea,
+        arenaCity:            arenaCity            ?? this.arenaCity,
         ownerId:              ownerId              ?? this.ownerId,
+        ownerPhone:           ownerPhone           ?? this.ownerPhone,
+        jazzcashNumber:       jazzcashNumber       ?? this.jazzcashNumber,
         customerId:           customerId           ?? this.customerId,
         customerName:         customerName         ?? this.customerName,
         customerPhone:        customerPhone        ?? this.customerPhone,

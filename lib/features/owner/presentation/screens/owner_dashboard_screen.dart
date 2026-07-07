@@ -4,8 +4,8 @@ import 'package:your_arena/core/theme/app_colors.dart';
 import 'package:your_arena/core/utils/currency_formatter.dart';
 import 'package:your_arena/core/utils/sport_utils.dart';
 import 'package:your_arena/features/owner/presentation/controllers/owner_controller.dart';
-import 'package:your_arena/shared/mock/mock_data.dart' hide sportIcon; // MockBooking still used in _BookingRow (Phase 5)
 import 'package:your_arena/shared/models/arena_model.dart';
+import 'package:your_arena/shared/models/booking_model.dart';
 
 class OwnerDashboardScreen extends StatelessWidget {
   const OwnerDashboardScreen({super.key});
@@ -322,7 +322,13 @@ class _ArenaCard extends StatelessWidget {
 
 class _BookingRow extends StatelessWidget {
   const _BookingRow({required this.booking});
-  final MockBooking booking;
+  final BookingModel booking;
+
+  String _fmt(TimeOfDay t) {
+    final h      = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final suffix = t.hour < 12 ? 'AM' : 'PM';
+    return '$h:${t.minute.toString().padLeft(2, '0')} $suffix';
+  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -335,7 +341,7 @@ class _BookingRow extends StatelessWidget {
     ),
     child: Row(children: [
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(booking.arena.name,
+        Text(booking.arenaName,
           style: const TextStyle(fontFamily: 'Poppins',
               fontSize: 12, fontWeight: FontWeight.w600,
               color: AppColors.darkTextPrimary)),
@@ -344,7 +350,7 @@ class _BookingRow extends StatelessWidget {
               fontSize: 11, color: AppColors.darkTextHint)),
         Text(
           '${booking.date.day}/${booking.date.month}/${booking.date.year}  '
-          '${booking.startTime.format(context)}–${booking.endTime.format(context)}',
+          '${_fmt(booking.startTimeOfDay)}–${_fmt(booking.endTimeOfDay)}',
           style: const TextStyle(fontFamily: 'Poppins',
               fontSize: 10, color: AppColors.darkTextHint)),
       ]),

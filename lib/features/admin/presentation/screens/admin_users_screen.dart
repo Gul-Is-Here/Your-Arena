@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:your_arena/core/theme/app_colors.dart';
 import 'package:your_arena/features/admin/presentation/controllers/admin_controller.dart';
 import 'package:your_arena/features/admin/presentation/screens/admin_main_screen.dart';
-import 'package:your_arena/shared/mock/mock_data.dart';
+import 'package:your_arena/shared/models/user_model.dart';
 
 class AdminUsersScreen extends StatelessWidget {
   const AdminUsersScreen({super.key});
@@ -44,6 +44,11 @@ class AdminUsersScreen extends StatelessWidget {
         ),
       ),
       body: Obx(() {
+        if (ctrl.isLoading.value) {
+          return const Center(
+            child: CircularProgressIndicator(color: kAdminAccent),
+          );
+        }
         final tab = ctrl.userTab.value;
         return tab == 0
             ? _OwnersList(ctrl: ctrl)
@@ -112,12 +117,15 @@ class _OwnersList extends StatelessWidget {
 
 class _OwnerTile extends StatelessWidget {
   const _OwnerTile({required this.owner, required this.ctrl});
-  final MockOwner owner;
+  final UserModel owner;
   final AdminController ctrl;
 
   @override
   Widget build(BuildContext context) {
-    final arenaCount = mockArenas.where((a) => a.ownerId == owner.id).length;
+    // Count arenas that belong to this owner from the real Firestore list
+    final arenaCount = ctrl.arenas
+        .where((a) => a.ownerId == owner.uid)
+        .length;
     final isSuspended = owner.status == 'suspended';
 
     return GestureDetector(
@@ -182,7 +190,7 @@ class _OwnerTile extends StatelessWidget {
             Text('${owner.phone}  •  ${owner.city}',
                 style: const TextStyle(fontFamily: 'Poppins',
                     fontSize: 11, color: AppColors.darkTextHint)),
-            Text('$arenaCount arena(s)  •  Joined ${_fmt(owner.joinedAt)}',
+            Text('$arenaCount arena(s)  •  Joined ${_fmt(owner.createdAt)}',
                 style: const TextStyle(fontFamily: 'Poppins',
                     fontSize: 11, color: AppColors.darkTextSecondary)),
           ])),
@@ -224,7 +232,7 @@ class _CustomersList extends StatelessWidget {
 
 class _CustomerTile extends StatelessWidget {
   const _CustomerTile({required this.customer, required this.ctrl});
-  final MockCustomer customer;
+  final UserModel customer;
   final AdminController ctrl;
 
   @override
@@ -288,14 +296,14 @@ class _CustomerTile extends StatelessWidget {
           Text('${customer.phone}  •  ${customer.city}',
               style: const TextStyle(fontFamily: 'Poppins',
                   fontSize: 11, color: AppColors.darkTextHint)),
-          Text('${customer.totalBookings} booking(s)',
+          Text('Joined ${_fmt(customer.createdAt)}',
               style: const TextStyle(fontFamily: 'Poppins',
                   fontSize: 11, color: AppColors.darkTextSecondary)),
         ])),
         // Inline suspend / reactivate
         GestureDetector(
           onTap: () => isSuspended
-              ? ctrl.reactivateCustomer(customer.id)
+              ? ctrl.reactivateCustomer(customer.uid)
               : _showSuspendDialog(context, customer),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -319,7 +327,10 @@ class _CustomerTile extends StatelessWidget {
     );
   }
 
-  void _showSuspendDialog(BuildContext context, MockCustomer customer) {
+  String _fmt(DateTime d) =>
+      '${d.day}/${d.month}/${d.year.toString().substring(2)}';
+
+  void _showSuspendDialog(BuildContext context, UserModel customer) {
     Get.dialog(AlertDialog(
       backgroundColor: AppColors.darkCard,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -336,7 +347,7 @@ class _CustomerTile extends StatelessWidget {
                 style: TextStyle(color: AppColors.darkTextHint))),
         TextButton(
           onPressed: () {
-            ctrl.suspendCustomer(customer.id);
+            ctrl.suspendCustomer(customer.uid);
             Get.back();
           },
           child: const Text('Suspend',

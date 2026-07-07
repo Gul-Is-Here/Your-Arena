@@ -20,14 +20,16 @@ class FirebaseUserRepository implements IUserRepository {
 
   @override
   Future<List<UserModel>> getUsersByRole(String role) async {
+    // No orderBy — sort in Dart to avoid composite index requirement.
     final snap = await FirebaseService.users
         .where('role', isEqualTo: role)
-        .orderBy('createdAt', descending: true)
         .get();
-    return snap.docs
+    final list = snap.docs
         .map((d) =>
             UserModel.fromFirestore(d as DocumentSnapshot<Map<String, dynamic>>))
-        .toList();
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return list;
   }
 
   @override

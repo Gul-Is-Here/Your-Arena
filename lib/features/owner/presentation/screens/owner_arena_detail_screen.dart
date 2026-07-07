@@ -5,8 +5,8 @@ import 'package:your_arena/core/theme/app_colors.dart';
 import 'package:your_arena/core/utils/currency_formatter.dart';
 import 'package:your_arena/core/utils/sport_utils.dart';
 import 'package:your_arena/features/owner/presentation/controllers/owner_controller.dart';
-import 'package:your_arena/shared/mock/mock_data.dart' hide sportIcon; // MockBooking for owner booking list (Phase 5)
 import 'package:your_arena/shared/models/arena_model.dart';
+import 'package:your_arena/shared/models/booking_model.dart';
 import 'package:your_arena/shared/models/court_model.dart';
 
 /// Single-arena detail view for owners.
@@ -21,7 +21,7 @@ class OwnerArenaDetailScreen extends StatelessWidget {
 
     // Per-arena booking data
     final arenaBookings = ctrl.allOwnerBookings
-        .where((b) => b.arena.id == arena.id)
+        .where((b) => b.arenaId == arena.id)
         .toList();
     final arenaRevenue = arenaBookings
         .where((b) => b.status == 'confirmed' || b.status == 'completed')
@@ -334,7 +334,7 @@ class OwnerArenaDetailScreen extends StatelessWidget {
                               color: AppColors.darkTextPrimary)),
                         Text(
                           '${b.date.day}/${b.date.month}/${b.date.year}  '
-                          '${b.startTime.format(context)}',
+                          '${_fmtTime(b.startTimeOfDay)}',
                           style: const TextStyle(fontFamily: 'Poppins',
                               fontSize: 11, color: AppColors.darkTextHint)),
                       ]),
@@ -358,6 +358,16 @@ class OwnerArenaDetailScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Helpers
+// ─────────────────────────────────────────────────────────────────────────────
+
+String _fmtTime(TimeOfDay t) {
+  final h      = t.hour % 12 == 0 ? 12 : t.hour % 12;
+  final suffix = t.hour < 12 ? 'AM' : 'PM';
+  return '$h:${t.minute.toString().padLeft(2, '0')} $suffix';
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

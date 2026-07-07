@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:your_arena/core/theme/app_colors.dart';
 import 'package:your_arena/core/utils/currency_formatter.dart';
 import 'package:your_arena/features/owner/presentation/controllers/owner_controller.dart';
-import 'package:your_arena/shared/mock/mock_data.dart';
+import 'package:your_arena/shared/models/booking_model.dart';
 
 /// Phase 0-4: mock scanner UI — simulates QR scan from confirmed bookings.
 /// Phase 5: replace [_MockScannerView] with mobile_scanner's CameraPreview.
@@ -23,7 +23,7 @@ class _OwnerQrScannerScreenState extends State<OwnerQrScannerScreen>
   late final AnimationController _scanLineCtrl;
 
   // Scan state
-  MockBooking? _scannedBooking;
+  BookingModel? _scannedBooking;
   String? _errorMsg;
   bool _isScanning = true;
 
@@ -181,6 +181,14 @@ class _OwnerQrScannerScreenState extends State<OwnerQrScannerScreen>
             ]),
     );
   }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+String _fmtT(TimeOfDay t) {
+  final h      = t.hour % 12 == 0 ? 12 : t.hour % 12;
+  final suffix = t.hour < 12 ? 'AM' : 'PM';
+  return '$h:${t.minute.toString().padLeft(2, '0')} $suffix';
 }
 
 // ── Mock scanner viewfinder ───────────────────────────────────────────────────
@@ -501,7 +509,7 @@ class _ConfirmedBookingsList extends StatelessWidget {
   const _ConfirmedBookingsList(
       {required this.ctrl, required this.onSelect});
   final OwnerController ctrl;
-  final ValueChanged<MockBooking> onSelect;
+  final ValueChanged<BookingModel> onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -560,8 +568,8 @@ class _ConfirmedBookingsList extends StatelessWidget {
 
 class _BookingTile extends StatelessWidget {
   const _BookingTile({required this.booking, required this.onTap});
-  final MockBooking booking;
-  final ValueChanged<MockBooking> onTap;
+  final BookingModel booking;
+  final ValueChanged<BookingModel> onTap;
 
   @override
   Widget build(BuildContext context) => GestureDetector(
@@ -605,7 +613,7 @@ class _BookingTile extends StatelessWidget {
         Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(booking.arena.name,
+            Text(booking.arenaName,
                 style: const TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 13,
@@ -614,7 +622,7 @@ class _BookingTile extends StatelessWidget {
             Text(
               '${booking.courtNames}  •  '
               '${booking.date.day}/${booking.date.month}  '
-              '${booking.startTime.format(context)}–${booking.endTime.format(context)}',
+              '${_fmtT(booking.startTimeOfDay)}–${_fmtT(booking.endTimeOfDay)}',
               style: const TextStyle(
                   fontFamily: 'Poppins',
                   fontSize: 11,
@@ -654,7 +662,7 @@ class _CheckInView extends StatelessWidget {
     required this.ctrl,
     required this.onReset,
   });
-  final MockBooking booking;
+  final BookingModel booking;
   final OwnerController ctrl;
   final VoidCallback onReset;
 
@@ -713,7 +721,7 @@ class _CheckInView extends StatelessWidget {
                 icon: Icons.confirmation_number_rounded,
                 color: AppColors.accent),
             const _HR(),
-            _Detail('Arena', booking.arena.name,
+            _Detail('Arena', booking.arenaName,
                 icon: Icons.stadium_rounded,
                 color: AppColors.primary),
             const _HR(),
@@ -726,8 +734,8 @@ class _CheckInView extends StatelessWidget {
             const _HR(),
             _Detail(
               'Time',
-              '${booking.startTime.format(context)} – '
-                  '${booking.endTime.format(context)}',
+              '${_fmtT(booking.startTimeOfDay)} – '
+                  '${_fmtT(booking.endTimeOfDay)}',
               icon: Icons.schedule_rounded,
             ),
             const _HR(),
